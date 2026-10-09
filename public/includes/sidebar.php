@@ -1,6 +1,7 @@
 <?php
-$_role     = $current_user['role'] ?? 'user';
-$_is_admin = $_role === 'admin';
+$_role          = $current_user['role'] ?? 'user';
+$_is_admin      = $_role === 'admin';
+$_is_direction  = in_array($_role, ['admin', 'direction'], true);
 
 // Sections de navigation repliables. Chaque future application vient s'ajouter
 // ici comme un item dans "subs" (ou comme une nouvelle section).
@@ -8,14 +9,34 @@ $_nav_sections = [
   'gestion' => [
     'label' => 'Gestion',
     'icon'  => 'M9 3v2m6-2v2M4 8h16M5 6h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1z',
-    'subs'  => [
-      ['path' => '/planning.php', 'label' => 'Planning'],
-    ],
+    'subs'  => array_merge(
+      $_is_direction ? [['path' => '/devis.php', 'label' => 'Devis', 'also' => ['/devis_edit.php']]] : [],
+      [
+        ['path' => '/planning.php', 'label' => 'Planning'],
+        ['path' => '/projets.php',  'label' => 'Projets'],
+      ],
+      $_is_direction ? [['path' => '/salaries.php', 'label' => 'Salariés']] : []
+    ),
   ],
 ];
 
+if ($_is_direction) {
+  $_nav_sections['compta'] = [
+    'label' => 'Compta',
+    'icon'  => 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z',
+    'subs'  => [
+      ['path' => '/achats.php', 'label' => 'Achats'],
+    ],
+  ];
+}
+
 foreach ($_nav_sections as $_key => &$_section) {
-    $_section['active'] = in_array($current_page ?? '', array_column($_section['subs'], 'path'), true);
+    $_section['active'] = false;
+    foreach ($_section['subs'] as &$_sub) {
+        $_sub['active'] = in_array($current_page ?? '', array_merge([$_sub['path']], $_sub['also'] ?? []), true);
+        $_section['active'] = $_section['active'] || $_sub['active'];
+    }
+    unset($_sub);
 }
 unset($_section);
 
@@ -80,7 +101,7 @@ $_nom0    = mb_substr($current_user['nom']    ?? '', 0, 1);
     <div id="nav-<?= $_key ?>-sub" data-nav-open="<?= $_section['active'] ? '1' : '0' ?>"
          style="overflow:hidden;max-height:0;transition:max-height .2s ease">
       <?php foreach ($_section['subs'] as $_sub):
-        $_active = ($current_page ?? '') === $_sub['path'] ? 'active' : '';
+        $_active = $_sub['active'] ? 'active' : '';
       ?>
       <a href="<?= htmlspecialchars($_sub['path']) ?>"
          class="sidebar-link <?= $_active ?> flex items-center gap-2 pl-9 pr-3 py-2 rounded-lg text-sm transition-colors">

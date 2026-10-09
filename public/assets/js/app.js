@@ -59,13 +59,35 @@ function esc(s) {
 }
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
-function openModal(html, { wide = false } = {}) {
+function openModal(html, { wide = false, xxwide = false, closeable = true } = {}) {
   const el = document.getElementById('modal');
-  el.innerHTML = `<div class="bg-white rounded-xl shadow-xl ${wide ? 'max-w-2xl' : 'max-w-md'} w-full p-6 overflow-y-auto" style="max-height:90vh">${html}</div>`;
+  const size = xxwide ? 'max-w-6xl' : wide ? 'max-w-2xl' : 'max-w-md';
+  el.innerHTML = `<div class="bg-white rounded-xl shadow-xl ${size} w-full p-6 overflow-y-auto" style="max-height:90vh">${html}</div>`;
   el.classList.remove('hidden');
-  el.onclick = (e) => { if (e.target === el) closeModal(); };
+  el.onclick = (e) => { if (closeable && e.target === el) closeModal(); };
 }
 function closeModal() { document.getElementById('modal')?.classList.add('hidden'); }
+
+// Visionneur PDF en modal (<iframe> sur ?inline=1) + lien "Télécharger". L'iframe
+// s'authentifie via le cookie plan_token (repli de bearer_token() côté API).
+function openPdfModal(baseUrl, filename, onClose) {
+  const inlineUrl = baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'inline=1';
+  openModal(`
+    <div class="flex items-center justify-between mb-3 gap-4">
+      <h3 class="text-base font-bold text-gray-900 truncate">${esc(filename)}</h3>
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="${baseUrl}" target="_blank" rel="noopener"
+           class="text-xs font-medium hover:underline" style="color:var(--c-accent-dark)">Télécharger</a>
+        <button type="button" class="pdf-modal-close text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+      </div>
+    </div>
+    <iframe src="${inlineUrl}" style="width:100%;height:78vh;border:1px solid #E5E7EB;border-radius:8px" title="${esc(filename)}"></iframe>
+  `, { xxwide: true });
+
+  document.querySelector('.pdf-modal-close')?.addEventListener('click', () => {
+    if (onClose) onClose(); else closeModal();
+  });
+}
 
 // ── Logout ────────────────────────────────────────────────────────────────────
 async function logout() {

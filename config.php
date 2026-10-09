@@ -57,6 +57,59 @@ define('APP_URL',         getenv('APP_URL')         ?: 'http://localhost:8080');
 define('TURNSTILE_SITE_KEY',   getenv('TURNSTILE_SITE_KEY')   ?: '');
 define('TURNSTILE_SECRET_KEY', getenv('TURNSTILE_SECRET_KEY') ?: '');
 
+// ── Pennylane (factures fournisseurs) ─────────────────────────────────────────
+// Moncomble et RVM sont deux sociétés Pennylane distinctes : une clé API par
+// entreprise. Une clé vide désactive la sync pour cette entreprise.
+define('PENNYLANE_BASE_URL', getenv('PENNYLANE_BASE_URL') ?: 'https://app.pennylane.com/api/external/v2');
+define('PENNYLANE_API_TOKENS', [
+    'Moncomble' => getenv('PENNYLANE_API_TOKEN_MONCOMBLE') ?: '6D9UuLTmsGUdeTK1ZTzYLEnuvf6ewIr_KZV-IGHNqTQ',
+    'RVM'       => getenv('PENNYLANE_API_TOKEN_RVM')       ?: '',
+]);
+// Hors public/ : jamais servi par Nginx, uniquement via /api/pennylane-achats/{id}/facture
+define('PENNYLANE_STORAGE_DIR', __DIR__ . '/storage/pennylane');
+define('PENNYLANE_SYNC_LOG',    __DIR__ . '/logs/pennylane_sync.log');
+define('SYNC_TIMEOUT', 60);
+
+// ── Devis : coordonnées imprimées en en-tête / pied de page, par entreprise ───
+// `mediateur` : médiateur de la consommation cité par l'article 13 des CGV
+// (phrase omise tant qu'il est vide).
+define('DEVIS_EMETTEURS', [
+    'Moncomble' => [
+        'raison_sociale' => 'SARL Vincent Moncomble',
+        'adresse'        => "14 rue du Tuquet\n59152 CHERENG",
+        'ville'          => 'CHERENG',
+        'telephone'      => '06.19.92.79.00',
+        'email'          => '',
+        'rm_rcs'         => 'RM 791556624 RM 59 - RC 791556624',
+        'tva_intra'      => 'FR80791556624',
+        'siret'          => '79155662400025',
+        'banque'         => 'CRCA V. D’ASCQ-MONTALEM',
+        'iban'           => 'FR76 1670 6050 4816 6533 4921 075',
+        'bic'            => 'AGRIFRPP867',
+        'mediateur'      => '',
+        'logo'           => '/assets/img/logoMoncomble.webp',
+        'couleur'        => '#4A6C74',
+        'couleur2'       => '#9CB865',
+    ],
+    'RVM' => [
+        'raison_sociale' => 'RVM Énergies Solutions',
+        'adresse'        => '',
+        'ville'          => '',
+        'telephone'      => '',
+        'email'          => '',
+        'rm_rcs'         => '',
+        'tva_intra'      => '',
+        'siret'          => '',
+        'banque'         => '',
+        'iban'           => '',
+        'bic'            => '',
+        'mediateur'      => '',
+        'logo'           => '/assets/img/logoRVM.webp',
+        'couleur'        => '#344E9F',
+        'couleur2'       => '#84B951',
+    ],
+]);
+
 // ── Application ───────────────────────────────────────────────────────────────
 define('APP_VERSION', '1.0.0');
 

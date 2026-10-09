@@ -151,6 +151,107 @@ function deleteUser(id) {
   });
 }
 
+// ── Synchronisation Pennylane : terminal live (poll du log toutes les secondes) ──
+function openPennylaneSyncTerminal() {
+  openModal(`
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-bold text-gray-900">Synchronisation Pennylane en cours</h3>
+      <span id="pl-sync-badge" class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600">
+        <svg class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+        </svg>
+        En cours…
+      </span>
+    </div>
+    <div id="pl-sync-terminal"
+         class="bg-gray-950 rounded-lg font-mono text-xs text-green-400 p-4 h-72 overflow-y-auto leading-relaxed whitespace-pre-wrap">
+      <span class="text-gray-600">En attente des premiers logs…</span>
+    </div>
+    <div class="flex justify-end mt-4">
+      <button id="pl-sync-close-btn" disabled
+        class="text-sm px-4 py-2 bg-gray-200 text-gray-400 rounded-lg font-medium cursor-not-allowed">
+        Fermer (disponible à la fin)
+      </button>
+    </div>
+  `, { wide: true, closeable: false });
+
+  const terminal    = document.getElementById('pl-sync-terminal');
+  const badge       = document.getElementById('pl-sync-badge');
+  const closeBtn    = document.getElementById('pl-sync-close-btn');
+  let   knownLines  = 0;
+  let   pollTimer   = null;
+  const safetyTimer = setTimeout(() => stopPolling(false, true), 60 * 60 * 1000);
+
+  function colorLine(line) {
+    if (line.includes('[ERROR]')) return `<span class="text-red-400">${esc(line)}</span>`;
+    if (line.includes('[WARN]'))  return `<span class="text-yellow-400">${esc(line)}</span>`;
+    if (line.includes('OK'))      return `<span class="text-white font-bold">${esc(line)}</span>`;
+    return `<span class="text-green-400">${esc(line)}</span>`;
+  }
+
+  function stopPolling(success, timedOut = false) {
+    clearTimeout(safetyTimer);
+    clearTimeout(pollTimer);
+    badge.innerHTML = timedOut
+      ? `<span class="text-orange-500">⚠ Délai dépassé</span>`
+      : success
+        ? `<span class="text-green-600">✓ Terminé</span>`
+        : `<span class="text-red-500">✗ Erreur</span>`;
+    closeBtn.disabled    = false;
+    closeBtn.textContent = 'Fermer';
+    closeBtn.className   = 'text-sm px-4 py-2 rounded-lg font-medium btn-primary';
+    closeBtn.addEventListener('click', closeModal);
+  }
+
+  async function poll() {
+    try {
+      const { running, lines } = await API.get('/admin/pennylane-sync-status');
+      if (lines.length !== knownLines) {
+        knownLines = lines.length;
+        terminal.innerHTML = lines.length
+          ? lines.map(colorLine).join('\n')
+          : '<span class="text-gray-600">En attente des premiers logs…</span>';
+        terminal.scrollTop = terminal.scrollHeight;
+      }
+      if (!running && lines.length > 0) {
+        stopPolling(!lines.slice(-3).join(' ').includes('[ERROR]'));
+        return;
+      }
+    } catch {}
+    pollTimer = setTimeout(poll, 1000);
+  }
+
+  pollTimer = setTimeout(poll, 600);
+}
+
+document.getElementById('btn-pennylane-sync').addEventListener('click', () => {
+  openModal(`
+    <h3 class="font-bold text-gray-900 mb-2">Synchroniser les achats fournisseurs ?</h3>
+    <p class="text-sm text-gray-600 mb-4">
+      Importe toutes les factures fournisseurs depuis Pennylane (Moncomble et RVM) et met à jour les données existantes.
+      L'opération peut prendre quelques minutes selon le volume.
+    </p>
+    <div class="flex gap-3 justify-end">
+      <button onclick="closeModal()" class="text-sm px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Annuler</button>
+      <button id="confirm-pennylane-btn" class="text-sm px-4 py-2 rounded-lg font-medium text-white"
+              style="background:#10a37f">
+        Oui, synchroniser
+      </button>
+    </div>
+  `);
+  document.getElementById('confirm-pennylane-btn').addEventListener('click', async () => {
+    closeModal();
+    try {
+      await API.post('/admin/pennylane-sync', {});
+    } catch (err) {
+      UI.toast(err.message || 'Erreur lors du lancement', 'error');
+      return;
+    }
+    openPennylaneSyncTerminal();
+  });
+});
+
 document.getElementById('btn-add-user').addEventListener('click', () => showUserModal(null));
 
 loadUsers();

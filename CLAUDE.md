@@ -9,6 +9,7 @@ le pattern éprouvé du projet sœur `piastrella-kpi/piastrella-dashboard` (PHP 
 
 Modules actuels :
 - **Portail** : login / logout / mot de passe oublié.
+- **Gestion → Devis** : générateur de devis (brouillon / finalisé, impression PDF avec CGI/CGV).
 - **Gestion → Planning** : calendrier Gantt des chantiers (créneaux multiples par chantier, jours
   fériés français calculés automatiquement, week-ends/fériés non recouverts par les barres).
 - **Administration → Paramètres** (admin uniquement) : CRUD des utilisateurs, dernière connexion.
@@ -141,6 +142,73 @@ l'activation de compte créé par un admin (`api/admin/users.php` → `handle_ad
   Le conteneur du mini-logo a une **largeur fixe** (28px) même si les deux images n'ont pas le
   même ratio largeur/hauteur — sans ça le texte nom/ville ne s'aligne pas verticalement entre les
   lignes.
+
+### Module Gestion → Devis
+
+- **Accès** : admin + direction (`require_auth('direction')`, même contrôle manuel dans `devis.php` /
+  `devis_edit.php`). Premier sous-menu de Gestion.
+- **Schéma** : `devis` (en-tête, `statut` ENUM('brouillon','finalise'), `echeancier` JSON
+  `[{libelle, pourcentage}]`, `total_ht`/`total_ttc` recalculés par l'API à chaque écriture pour la
+  liste) + `devis_lignes` ordonnées par `position`, `type` ∈ `section` (titre de lot, sous-total) /
+  `article` (unité, quantité, P.U.) / `texte` (note sans montant). `sql/migration_devis.sql`.
+- **API** (`api/devis.php`) : même logique que les chantiers — `devis_out()` recharge tout depuis
+  la base, `PUT /devis/{id}` remplace l'intégralité des lignes (`devis_save_lignes()`). Un devis
+  finalisé est verrouillé (PUT et DELETE → 409) : `PUT /devis/{id}/statut` pour finaliser
+  (`devis_check_finalisable()`, 422 avec erreurs par champ `lignes.N.designation`…) ou repasser en
+  brouillon. `POST /devis/{id}/dupliquer` → nouveau brouillon daté du jour. Numéro par défaut
+  `AAAAMMJJ-NN`, modifiable, unique.
+- **Front** : `devis_doc.js` (calculs `devisCompute()`, numérotation hiérarchique 1 / 1.1, rendu A4
+  `renderDevisDocument()`, CGI/CGV en texte) partagé par la liste et l'éditeur `devis_edit.js`
+  (autosave débouncé, quantités gardées en chaînes saisies « 27,5 » et parsées par
+  `devisParseNum()`, glisser-déposer par la poignée — une section emporte ses lignes).
+- **Impression / PDF** : `printDevis()` rend dans `#print-view` (mécanisme d'impression de
+  `style.css`) avec `@page { margin: 0 }` : les marges et le pied de page légal sont portés par un
+  cadre `<table>` dont `thead`/`tfoot` se répètent à chaque page (`devisWrapSheetsForPrint()`) —
+  ne pas revenir à des marges `@page`, ignorées par Safari et par Chrome en « Marges : Aucune ».
+  Le pied de page légal (`.dvd-pf-fixed`) est en `position: fixed` → en bas de chaque page, le
+  `tfoot` vide réservant sa place. Filigrane « BROUILLON » tant que non finalisé.
+- **Téléchargement PDF** : généré **dans le navigateur** par `devis_pdf.js` (`buildDevisPdf()`,
+  jsPDF + jspdf-autotable chargés depuis cdnjs) — aucun service serveur (choix explicite : pas de
+  nouveau conteneur en production). Mise en page redessinée en mm, calquée sur
+  `renderDevisDocument()` : **toute évolution du document doit être reportée dans les deux**.
+  Polices standard PDF (WinAnsi) : `dvpTxt()` remplace les espaces fines d'`Intl` fr-FR, sinon
+  caractères illisibles. Logo webp converti en PNG via canvas. PDF de l'état affiché (pas besoin
+  d'enregistrer avant).
+- **Unités** : `devisUnite()` normalise « m2 »/« m3 » en « m² »/« m³ » (saisie, aperçu, PDF).
+- **Coordonnées émetteur** (adresse, SIRET, IBAN, logo, couleurs) : `DEVIS_EMETTEURS` dans
+  `config.php`, une entrée par entreprise — les champs RVM sont à compléter.
+- `header.php` accepte `$extra_styles` (feuille `devis.css` chargée uniquement sur ces pages).
+
+### Module Compta → Achats (Pennylane)
+
+Repris de `piastrella-kpi/piastrella-dashboard` (mêmes noms de fichiers/fonctions), adapté à
+deux sociétés Pennylane et au rattachement des factures aux chantiers.
+
+- **Deux sociétés, deux clés** : `PENNYLANE_API_TOKENS` (`config.php`) = `['Moncomble' => …,
+  'RVM' => …]` depuis `PENNYLANE_API_TOKEN_MONCOMBLE` / `_RVM`. Clé vide → entreprise ignorée.
+  Les ids Pennylane peuvent se recouper entre sociétés : unicité sur `(entreprise, pennylane_id)`,
+  PK technique `id` (utilisée par l'API et le front).
+- **Sync** : `sync/sync_pennylane.php` (CLI, une entreprise en échec n'empêche pas l'autre) →
+  `sync/fetch_pennylane_achats.php` (`fetch_and_upsert_pennylane_achats()`, curseur complet sans
+  filtre de date, puis `delete_pennylane_achats_absents()` — garde-fou si aucune facture reçue).
+  Lancée depuis Paramètres (`POST /admin/pennylane-sync`, `exec` en arrière-plan, refus 409 si déjà
+  en cours), log `logs/pennylane_sync.log`, sentinelle de fin `=== Pennylane Sync OK|ERROR` lue par
+  `GET /admin/pennylane-sync-status` (log figé > 10 min = plus considéré en cours).
+  `docker compose exec php php /var/www/html/sync/sync_pennylane.php` pour la lancer à la main.
+- **PDF** : `pennylane_ensure_facture_pdf()` télécharge `public_file_url` une seule fois dans
+  `storage/pennylane/` (nom aléatoire, hors `public/`), retry sur 429. Servi par
+  `serve_pennylane_facture_pdf()` (`api/helpers.php`) via `GET /pennylane-achats/{id}/facture[?inline=1]`,
+  affiché par `openPdfModal()` (`app.js`) — l'iframe s'authentifie par le cookie `plan_token`.
+- **Rattachement** : `chantier_id` + `rubrique` (`achats` / `locations` / `sous_traitants`) saisis
+  sur `achats.php` (`PUT /pennylane-achats/{id}`), **jamais écrasés par la sync** (absents de
+  l'`ON DUPLICATE KEY UPDATE`). Chantier sans rubrique refusé. Mémoire fournisseur : une facture
+  **nouvelle** hérite de la dernière rubrique choisie pour son `pennylane_supplier_id`
+  (`pennylane_apply_known_rubrique()`, triée sur `rubrique_updated_at` — posée uniquement par le
+  PUT, `updated_at` bougeant à chaque sync). Le chantier reste toujours manuel.
+- **Page projet, colonne Réel** : `GET /chantiers/{id}/pennylane-achats`, sommes **HT** par rubrique
+  ajoutées aux charges réelles (`reelCharges()` dans `projet.js`) ; total en rouge s'il dépasse le
+  prévisionnel de la même rubrique.
+- **Schéma** : `pennylane_achats` dans `sql/schema.sql` et `sql/migration_pennylane.sql`.
 
 ## Étendre le portail
 

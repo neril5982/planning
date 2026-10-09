@@ -20,5 +20,8 @@
     }
   </script>
   <link rel="stylesheet" href="/assets/css/style.css">
+<?php foreach ($extra_styles ?? [] as $href): ?>
+  <link rel="stylesheet" href="<?= htmlspecialchars($href) ?>">
+<?php endforeach; ?>
 </head>
 <body class="page-bg text-gray-900 antialiased">

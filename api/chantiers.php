@@ -63,6 +63,7 @@ function chantier_out(PDO $pdo, int $id): array
         'ville'      => $row['ville'],
         'entreprise' => $row['entreprise'],
         'couleur'    => $row['couleur'],
+        'prix_vente' => $row['prix_vente'] !== null ? (float)$row['prix_vente'] : null,
         'creneaux' => array_map(fn($c) => [
             'id'         => (int)$c['id'],
             'date_debut' => $c['date_debut'],
@@ -144,6 +145,36 @@ function handle_chantiers_update(string $method, array $params, ?array $user): v
     }
 
     json_success(chantier_out($pdo, $id), 'Chantier mis à jour');
+}
+
+// PUT /chantiers/{id}/prix-vente — initialise/modifie le prix de vente du projet
+function handle_chantiers_update_prix_vente(string $method, array $params, ?array $user): void
+{
+    $id = (int)($params['id'] ?? 0);
+    if (!$id) {
+        json_error('Identifiant invalide', 400);
+    }
+
+    $pdo    = get_pdo();
+    $exists = $pdo->prepare('SELECT id FROM chantiers WHERE id = ?');
+    $exists->execute([$id]);
+    if (!$exists->fetch()) {
+        json_error('Chantier introuvable', 404);
+    }
+
+    $body      = request_body();
+    $rawValue  = $body['prix_vente'] ?? null;
+    $prixVente = null;
+    if ($rawValue !== null && $rawValue !== '') {
+        if (!is_numeric($rawValue) || (float)$rawValue < 0) {
+            json_error('Données invalides', 400, ['prix_vente' => 'Montant invalide']);
+        }
+        $prixVente = (float)$rawValue;
+    }
+
+    $pdo->prepare('UPDATE chantiers SET prix_vente = ? WHERE id = ?')->execute([$prixVente, $id]);
+
+    json_success(chantier_out($pdo, $id), 'Prix de vente mis à jour');
 }
 
 // DELETE /chantiers/{id} — supprime un chantier (et ses créneaux via cascade)

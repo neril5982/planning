@@ -241,6 +241,35 @@ function smtp_send(string $to, string $subject, string $html): bool
     }
 }
 
+// ── Facture Pennylane (PDF stocké localement) ─────────────────────────────────
+
+// Sert le PDF d'une facture fournisseur Pennylane stocké localement dans
+// PENNYLANE_STORAGE_DIR (config.php), téléchargé par la sync — voir
+// pennylane_ensure_facture_pdf() dans sync/fetch_pennylane_achats.php.
+// ?inline=1 bascule Content-Disposition en inline (visionneur en modal).
+function serve_pennylane_facture_pdf(int $id): void
+{
+    if (!$id) json_error('Identifiant invalide', 400);
+
+    $stmt = get_pdo()->prepare("SELECT stored_name, filename FROM pennylane_achats WHERE id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row || !$row['stored_name']) json_error('Facture PDF non disponible', 404);
+
+    $path = PENNYLANE_STORAGE_DIR . '/' . $row['stored_name'];
+    if (!is_file($path)) json_error('Fichier introuvable sur le serveur', 404);
+
+    $disposition = ($_GET['inline'] ?? '') === '1' ? 'inline' : 'attachment';
+    $filename    = $row['filename'] ?: $row['stored_name'];
+
+    header('Content-Type: application/pdf');
+    header('Content-Length: ' . filesize($path));
+    header('Content-Disposition: ' . $disposition . '; filename="' . rawurlencode($filename) . '"');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    exit;
+}
+
 // ── Password policy ───────────────────────────────────────────────────────────
 
 function validate_password_policy(string $pwd): ?string

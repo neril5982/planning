@@ -34,6 +34,35 @@
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 
+/* ── Prévisionnel chantier : jour / salarié / période sur une ligne ──── */
+.prev-line {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 130px 24px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+/* ── Achats / locations / sous-traitants prévisionnels chantier : libellé / prix HT sur une ligne ── */
+.achats-line,
+.locations-line,
+.sous-traitants-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px 24px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+/* ── Réel chantier : factures Pennylane (fournisseur / montant HT / PDF) ── */
+.reel-pl-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 24px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+
 /* ── Buttons ──────────────────────────────────────────────────────── */
 .btn-primary {
   background: var(--c-accent);
