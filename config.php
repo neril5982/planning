@@ -68,6 +68,11 @@ define('PENNYLANE_API_TOKENS', [
 // Hors public/ : jamais servi par Nginx, uniquement via /api/pennylane-achats/{id}/facture
 define('PENNYLANE_STORAGE_DIR', __DIR__ . '/storage/pennylane');
 define('PENNYLANE_SYNC_LOG',    __DIR__ . '/logs/pennylane_sync.log');
+define('PENNYLANE_SYNC_PID',    __DIR__ . '/logs/pennylane_sync.pid');
+// Binaire PHP CLI utilisé pour lancer la sync en arrière-plan. Par défaut : le `php` installé à
+// côté du PHP courant (même version que php-fpm), sinon celui du PATH.
+define('PHP_CLI_BINARY', getenv('PHP_CLI_BINARY')
+    ?: (is_executable(PHP_BINDIR . '/php') ? PHP_BINDIR . '/php' : 'php'));
 define('SYNC_TIMEOUT', 60);
 
 // ── Devis : coordonnées imprimées en en-tête / pied de page, par entreprise ───
@@ -111,7 +116,7 @@ define('DEVIS_EMETTEURS', [
 ]);
 
 // ── Application ───────────────────────────────────────────────────────────────
-define('APP_VERSION', '1.0.0');
+define('APP_VERSION', '2.1.0');
 
 // ── Timezone ──────────────────────────────────────────────────────────────────
 date_default_timezone_set(getenv('TZ') ?: 'Europe/Paris');

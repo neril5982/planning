@@ -64,7 +64,10 @@ async function buildDevisPdf(devis, emetteur) {
   const { W, H, ML, MR, MT, MB } = DVP;
   const CW = W - ML - MR;
   const c1 = dvpRgb(emetteur.couleur);
-  const { rows, ht, tva, ttc } = devisCompute(devis.lignes, devis.taux_tva);
+  const { rows, htBrut, remise, ht, tva, ttc } = devisCompute(devis.lignes, devis.taux_tva, devis.remise_type, devis.remise_valeur);
+  const colRemise = rows.some(r => r.remise); // colonne « Remise » seulement si utilisée
+  const nCols = colRemise ? 7 : 6;
+  const DVP_RED = [180, 35, 24];
 
   doc.setProperties({
     title: `Devis ${devis.numero}`,
@@ -148,25 +151,43 @@ async function buildDevisPdf(devis, emetteur) {
     if (r.type === 'section') {
       return [
         { content: r.ref, styles: secStyle },
-        { content: dvpTxt(r.designation || 'Section sans titre').toUpperCase(), colSpan: 4, styles: secStyle },
+        { content: dvpTxt(r.designation || 'Section sans titre').toUpperCase(), colSpan: nCols - 2, styles: secStyle },
         { content: dvpEur(r.sousTotal), styles: { ...secStyle, halign: 'right' } },
       ];
     }
     if (r.type === 'texte') {
-      return ['', { content: dvpTxt(r.designation), colSpan: 5, styles: { fontStyle: 'italic', textColor: [75, 85, 99] } }];
+      return ['', { content: dvpTxt(r.designation), colSpan: nCols - 1, styles: { fontStyle: 'italic', textColor: [75, 85, 99] } }];
     }
     const pu = devisParseNum(r.prix_unitaire);
-    return [
+    const cells = [
       r.ref, dvpTxt(r.designation), dvpTxt(devisUnite(r.unite)), dvpNum(devisParseNum(r.quantite)),
       pu !== null ? dvpEur(pu) : '', r.montant !== null ? dvpEur(r.montant) : '',
     ];
+    if (colRemise) {
+      cells.splice(5, 0, r.remise ? { content: '-' + dvpTxt(devisRemiseLabel(r.remise_type, r.remise_valeur)), styles: { textColor: DVP_RED } } : '');
+    }
+    return cells;
   });
 
-  const HEAD_ALIGN = ['center', 'left', 'center', 'right', 'right', 'right'];
+  const head = ['RÉF.', 'DÉSIGNATION', 'UNITÉ', 'QTÉ', 'P.U. HT', 'MONTANT HT'];
+  const colStyles = [
+    { cellWidth: 11, textColor: DVP_GREY },
+    { cellWidth: 'auto' },
+    { cellWidth: 16, halign: 'center' },
+    { cellWidth: 16, halign: 'right' },
+    { cellWidth: 24, halign: 'right' },
+    { cellWidth: 27, halign: 'right', fontStyle: 'bold' },
+  ];
+  if (colRemise) {
+    head.splice(5, 0, 'REMISE');
+    colStyles.splice(5, 0, { cellWidth: 19, halign: 'right' });
+  }
+  const HEAD_ALIGN = colStyles.map(c => c.halign || 'left');
+  HEAD_ALIGN[0] = 'center';
   doc.autoTable({
     startY: boxY + boxH + 7,
-    head: [['RÉF.', 'DÉSIGNATION', 'UNITÉ', 'QTÉ', 'P.U. HT', 'MONTANT HT']],
-    body: body.length ? body : [[{ content: 'Aucune ligne', colSpan: 6, styles: { halign: 'center', textColor: DVP_MUTED } }]],
+    head: [head],
+    body: body.length ? body : [[{ content: 'Aucune ligne', colSpan: nCols, styles: { halign: 'center', textColor: DVP_MUTED } }]],
     theme: 'plain',
     margin: { left: ML, right: MR, top: MT + 4, bottom: MB + 2 },
     showHead: 'everyPage',
@@ -178,14 +199,7 @@ async function buildDevisPdf(devis, emetteur) {
     },
     headStyles: { fillColor: c1, textColor: 255, fontStyle: 'bold', fontSize: 7.2, lineWidth: 0,
                   cellPadding: { top: 2.4, bottom: 2.4, left: 2, right: 2 } },
-    columnStyles: {
-      0: { cellWidth: 11, textColor: DVP_GREY },
-      1: { cellWidth: 'auto' },
-      2: { cellWidth: 16, halign: 'center' },
-      3: { cellWidth: 16, halign: 'right' },
-      4: { cellWidth: 24, halign: 'right' },
-      5: { cellWidth: 27, halign: 'right', fontStyle: 'bold' },
-    },
+    columnStyles: Object.fromEntries(colStyles.map((c, i) => [i, c])),
     didParseCell: d => { if (d.section === 'head') d.cell.styles.halign = HEAD_ALIGN[d.column.index]; },
   });
 
@@ -194,7 +208,7 @@ async function buildDevisPdf(devis, emetteur) {
   const echeancier = (devis.echeancier || []).filter(e => devisParseNum(e.pourcentage));
   const bankRows = emetteur.iban ? 3 : 0;
   const condRows = 1 + (devis.moyen_reglement ? 1 : 0) + (devis.date_limite_reglement ? 1 : 0) + echeancier.length + bankRows;
-  const blockH = Math.max(condRows * 4.6 + 8, 32) + 7 + 34;
+  const blockH = Math.max(condRows * 4.6 + 8, 32 + (remise ? 14 : 0)) + 7 + 34;
 
   y = doc.lastAutoTable.finalY + 7;
   if (y + blockH > H - MB) { doc.addPage(); y = MT + 4; }
@@ -231,10 +245,16 @@ async function buildDevisPdf(devis, emetteur) {
   y = blockTop;
   doc.setDrawColor(236, 237, 239);
   doc.setLineWidth(0.2);
-  [['Total HT', dvpEur(ht)], [`TVA ${dvpNum(devisParseNum(devis.taux_tva))} %`, dvpEur(tva)]].forEach(([l, v]) => {
-    dvpFont(doc, 9.5, 'normal', DVP_GREY);
+  const totRows = remise ? [
+    ['Total HT avant remise', dvpEur(htBrut)],
+    [dvpTxt(`Remise${devis.remise_type === 'pct' ? ' ' + devisRemiseLabel('pct', devis.remise_valeur) : ''}`), '-' + dvpEur(remise), DVP_RED],
+    ['Total HT net', dvpEur(ht)],
+  ] : [['Total HT', dvpEur(ht)]];
+  totRows.push([`TVA ${dvpNum(devisParseNum(devis.taux_tva))} %`, dvpEur(tva)]);
+  totRows.forEach(([l, v, color]) => {
+    dvpFont(doc, 9.5, 'normal', color || DVP_GREY);
     doc.text(l, tx + 3, y + 1);
-    dvpFont(doc, 9.5);
+    dvpFont(doc, 9.5, 'normal', color || DVP_DARK);
     doc.text(v, tx + totW - 3, y + 1, { align: 'right' });
     doc.line(tx, y + 3.2, tx + totW, y + 3.2);
     y += 7;

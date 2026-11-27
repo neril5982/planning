@@ -63,6 +63,20 @@
   padding: 5px 0;
 }
 
+/* ── Accueil : tuiles des applications ──────────────────────────────── */
+.home-tile {
+  display: flex; align-items: center; gap: 14px; padding: 16px 18px;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.home-tile:hover { border-color: var(--c-accent); box-shadow: 0 6px 18px -10px rgba(16,24,40,.25); transform: translateY(-1px); }
+.home-tile-icon {
+  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(173, 191, 94, 0.15); color: var(--c-accent-dark);
+}
+.home-tile-arrow { color: #D1D5DB; transition: color .15s, transform .15s; }
+.home-tile:hover .home-tile-arrow { color: var(--c-accent-dark); transform: translateX(2px); }
+
 /* ── Buttons ──────────────────────────────────────────────────────── */
 .btn-primary {
   background: var(--c-accent);

@@ -1,10 +1,6 @@
 <?php
 $current_page = '/devis.php';
 require 'includes/auth_check.php';
-if (!in_array($current_user['role'] ?? '', ['admin', 'direction'], true)) {
-    header('Location: /index.php');
-    exit;
-}
 $page_title    = 'Devis';
 $extra_styles  = ['/assets/css/devis.css'];
 $extra_scripts = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',

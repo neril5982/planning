@@ -14,9 +14,6 @@ function formatPrixVente(n) {
 }
 
 function renderPrixVenteBadge(c) {
-  const canEdit = typeof CAN_EDIT_PREVISIONNEL !== 'undefined' && CAN_EDIT_PREVISIONNEL;
-  if (!canEdit) return '';
-
   if (c.prix_vente == null) {
     return `
       <button type="button" id="prix-vente-badge"
@@ -90,8 +87,6 @@ function renderProjetHeader(c) {
         </span>`).join(' ')
     : '<span class="text-sm text-gray-400">Aucun créneau</span>';
 
-  const canEdit = typeof CAN_EDIT_PREVISIONNEL !== 'undefined' && CAN_EDIT_PREVISIONNEL;
-
   document.getElementById('projet-header').innerHTML = `
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="flex items-center gap-4">
@@ -101,11 +96,10 @@ function renderProjetHeader(c) {
           ${c.ville ? `<p class="text-sm text-gray-500 mt-0.5">${esc(c.ville)}</p>` : ''}
         </div>
       </div>
-      ${canEdit ? `
       <div class="flex items-center gap-6">
         ${headerMargeStatHtml('header-marge-prev', 'Marge prévisionnelle')}
         ${headerMargeStatHtml('header-marge-reel', 'Marge réelle')}
-      </div>` : ''}
+      </div>
       <div class="flex items-center gap-3">
         ${renderPrixVenteBadge(c)}
       </div>
@@ -977,14 +971,12 @@ async function loadProjet() {
   }
   projetCourant = c;
   renderProjetHeader(c);
-  if (typeof CAN_EDIT_PREVISIONNEL !== 'undefined' && CAN_EDIT_PREVISIONNEL) {
-    loadPrevisionnel(c);
-    achatsSection.load(c);
-    locationsSection.load(c);
-    sousTraitantsSection.load(c);
-    loadReelMainOeuvre(c);
-    loadReelPennylane(c);
-  }
+  loadPrevisionnel(c);
+  achatsSection.load(c);
+  locationsSection.load(c);
+  sousTraitantsSection.load(c);
+  loadReelMainOeuvre(c);
+  loadReelPennylane(c);
 }
 
 loadProjet();

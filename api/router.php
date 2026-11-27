@@ -36,59 +36,59 @@ $routes = [
     ['POST',   '#^/chantiers$#',              'chantiers.php', 'handle_chantiers_create', true, null],
     ['PUT',    '#^/chantiers/(?P<id>\d+)$#',  'chantiers.php', 'handle_chantiers_update', true, null],
     ['DELETE', '#^/chantiers/(?P<id>\d+)$#',  'chantiers.php', 'handle_chantiers_delete', true, null],
-    ['PUT',    '#^/chantiers/(?P<id>\d+)/prix-vente$#', 'chantiers.php', 'handle_chantiers_update_prix_vente', true, 'direction'],
+    ['PUT',    '#^/chantiers/(?P<id>\d+)/prix-vente$#', 'chantiers.php', 'handle_chantiers_update_prix_vente', true, null],
 
-    // ── Devis (admin + direction) ────────────────────────────────────────────
-    ['GET',    '#^/devis$#',                          'devis.php', 'handle_devis_list',          true, 'direction'],
-    ['POST',   '#^/devis$#',                          'devis.php', 'handle_devis_create',        true, 'direction'],
-    ['GET',    '#^/devis/(?P<id>\d+)$#',              'devis.php', 'handle_devis_get',           true, 'direction'],
-    ['PUT',    '#^/devis/(?P<id>\d+)$#',              'devis.php', 'handle_devis_update',        true, 'direction'],
-    ['DELETE', '#^/devis/(?P<id>\d+)$#',              'devis.php', 'handle_devis_delete',        true, 'direction'],
-    ['PUT',    '#^/devis/(?P<id>\d+)/statut$#',       'devis.php', 'handle_devis_update_statut', true, 'direction'],
-    ['POST',   '#^/devis/(?P<id>\d+)/dupliquer$#',    'devis.php', 'handle_devis_duplicate',     true, 'direction'],
+    // ── Devis ────────────────────────────────────────────
+    ['GET',    '#^/devis$#',                          'devis.php', 'handle_devis_list',          true, null],
+    ['POST',   '#^/devis$#',                          'devis.php', 'handle_devis_create',        true, null],
+    ['GET',    '#^/devis/(?P<id>\d+)$#',              'devis.php', 'handle_devis_get',           true, null],
+    ['PUT',    '#^/devis/(?P<id>\d+)$#',              'devis.php', 'handle_devis_update',        true, null],
+    ['DELETE', '#^/devis/(?P<id>\d+)$#',              'devis.php', 'handle_devis_delete',        true, null],
+    ['PUT',    '#^/devis/(?P<id>\d+)/statut$#',       'devis.php', 'handle_devis_update_statut', true, null],
+    ['POST',   '#^/devis/(?P<id>\d+)/dupliquer$#',    'devis.php', 'handle_devis_duplicate',     true, null],
 
-    // ── Salariés (admin + direction) ─────────────────────────────────────────
-    ['GET',    '#^/salaries$#',              'salaries.php', 'handle_salaries_list',   true, 'direction'],
-    ['POST',   '#^/salaries$#',              'salaries.php', 'handle_salaries_create', true, 'direction'],
-    ['PUT',    '#^/salaries/(?P<id>\d+)$#',  'salaries.php', 'handle_salaries_update', true, 'direction'],
-    ['DELETE', '#^/salaries/(?P<id>\d+)$#',  'salaries.php', 'handle_salaries_delete', true, 'direction'],
+    // ── Salariés ─────────────────────────────────────────
+    ['GET',    '#^/salaries$#',              'salaries.php', 'handle_salaries_list',   true, null],
+    ['POST',   '#^/salaries$#',              'salaries.php', 'handle_salaries_create', true, null],
+    ['PUT',    '#^/salaries/(?P<id>\d+)$#',  'salaries.php', 'handle_salaries_update', true, null],
+    ['DELETE', '#^/salaries/(?P<id>\d+)$#',  'salaries.php', 'handle_salaries_delete', true, null],
 
-    // ── Prévisionnel chantier (admin + direction) ────────────────────────────
-    ['GET',    '#^/chantiers/(?P<id>\d+)/previsionnel$#', 'previsionnel.php', 'handle_previsionnel_list',   true, 'direction'],
-    ['POST',   '#^/chantiers/(?P<id>\d+)/previsionnel$#', 'previsionnel.php', 'handle_previsionnel_create', true, 'direction'],
-    ['PUT',    '#^/previsionnel/(?P<id>\d+)$#',           'previsionnel.php', 'handle_previsionnel_update', true, 'direction'],
-    ['DELETE', '#^/previsionnel/(?P<id>\d+)$#',           'previsionnel.php', 'handle_previsionnel_delete', true, 'direction'],
+    // ── Prévisionnel chantier ────────────────────────────
+    ['GET',    '#^/chantiers/(?P<id>\d+)/previsionnel$#', 'previsionnel.php', 'handle_previsionnel_list',   true, null],
+    ['POST',   '#^/chantiers/(?P<id>\d+)/previsionnel$#', 'previsionnel.php', 'handle_previsionnel_create', true, null],
+    ['PUT',    '#^/previsionnel/(?P<id>\d+)$#',           'previsionnel.php', 'handle_previsionnel_update', true, null],
+    ['DELETE', '#^/previsionnel/(?P<id>\d+)$#',           'previsionnel.php', 'handle_previsionnel_delete', true, null],
 
-    // ── Achats prévisionnels chantier (admin + direction) ────────────────────
-    ['GET',    '#^/chantiers/(?P<id>\d+)/achats$#', 'achats.php', 'handle_achats_list',   true, 'direction'],
-    ['POST',   '#^/chantiers/(?P<id>\d+)/achats$#', 'achats.php', 'handle_achats_create', true, 'direction'],
-    ['PUT',    '#^/achats/(?P<id>\d+)$#',            'achats.php', 'handle_achats_update', true, 'direction'],
-    ['DELETE', '#^/achats/(?P<id>\d+)$#',            'achats.php', 'handle_achats_delete', true, 'direction'],
+    // ── Achats prévisionnels chantier ────────────────────
+    ['GET',    '#^/chantiers/(?P<id>\d+)/achats$#', 'achats.php', 'handle_achats_list',   true, null],
+    ['POST',   '#^/chantiers/(?P<id>\d+)/achats$#', 'achats.php', 'handle_achats_create', true, null],
+    ['PUT',    '#^/achats/(?P<id>\d+)$#',            'achats.php', 'handle_achats_update', true, null],
+    ['DELETE', '#^/achats/(?P<id>\d+)$#',            'achats.php', 'handle_achats_delete', true, null],
 
-    // ── Locations prévisionnelles chantier (admin + direction) ───────────────
-    ['GET',    '#^/chantiers/(?P<id>\d+)/locations$#', 'locations.php', 'handle_locations_list',   true, 'direction'],
-    ['POST',   '#^/chantiers/(?P<id>\d+)/locations$#', 'locations.php', 'handle_locations_create', true, 'direction'],
-    ['PUT',    '#^/locations/(?P<id>\d+)$#',            'locations.php', 'handle_locations_update', true, 'direction'],
-    ['DELETE', '#^/locations/(?P<id>\d+)$#',            'locations.php', 'handle_locations_delete', true, 'direction'],
+    // ── Locations prévisionnelles chantier ───────────────
+    ['GET',    '#^/chantiers/(?P<id>\d+)/locations$#', 'locations.php', 'handle_locations_list',   true, null],
+    ['POST',   '#^/chantiers/(?P<id>\d+)/locations$#', 'locations.php', 'handle_locations_create', true, null],
+    ['PUT',    '#^/locations/(?P<id>\d+)$#',            'locations.php', 'handle_locations_update', true, null],
+    ['DELETE', '#^/locations/(?P<id>\d+)$#',            'locations.php', 'handle_locations_delete', true, null],
 
-    // ── Sous-traitants prévisionnels chantier (admin + direction) ────────────
-    ['GET',    '#^/chantiers/(?P<id>\d+)/sous-traitants$#', 'sous_traitants.php', 'handle_sous_traitants_list',   true, 'direction'],
-    ['POST',   '#^/chantiers/(?P<id>\d+)/sous-traitants$#', 'sous_traitants.php', 'handle_sous_traitants_create', true, 'direction'],
-    ['PUT',    '#^/sous-traitants/(?P<id>\d+)$#',            'sous_traitants.php', 'handle_sous_traitants_update', true, 'direction'],
-    ['DELETE', '#^/sous-traitants/(?P<id>\d+)$#',            'sous_traitants.php', 'handle_sous_traitants_delete', true, 'direction'],
+    // ── Sous-traitants prévisionnels chantier ────────────
+    ['GET',    '#^/chantiers/(?P<id>\d+)/sous-traitants$#', 'sous_traitants.php', 'handle_sous_traitants_list',   true, null],
+    ['POST',   '#^/chantiers/(?P<id>\d+)/sous-traitants$#', 'sous_traitants.php', 'handle_sous_traitants_create', true, null],
+    ['PUT',    '#^/sous-traitants/(?P<id>\d+)$#',            'sous_traitants.php', 'handle_sous_traitants_update', true, null],
+    ['DELETE', '#^/sous-traitants/(?P<id>\d+)$#',            'sous_traitants.php', 'handle_sous_traitants_delete', true, null],
 
-    // ── Main d'œuvre réelle chantier (admin + direction) ──────────────────────
-    ['GET',    '#^/chantiers/(?P<id>\d+)/reel-mainoeuvre$#',      'reel_mainoeuvre.php', 'handle_reel_mo_list',   true, 'direction'],
-    ['POST',   '#^/chantiers/(?P<id>\d+)/reel-mainoeuvre$#',      'reel_mainoeuvre.php', 'handle_reel_mo_create', true, 'direction'],
-    ['POST',   '#^/chantiers/(?P<id>\d+)/reel-mainoeuvre/init$#', 'reel_mainoeuvre.php', 'handle_reel_mo_init',   true, 'direction'],
-    ['PUT',    '#^/reel-mainoeuvre/(?P<id>\d+)$#',                'reel_mainoeuvre.php', 'handle_reel_mo_update', true, 'direction'],
-    ['DELETE', '#^/reel-mainoeuvre/(?P<id>\d+)$#',                'reel_mainoeuvre.php', 'handle_reel_mo_delete', true, 'direction'],
+    // ── Main d'œuvre réelle chantier ──────────────────────
+    ['GET',    '#^/chantiers/(?P<id>\d+)/reel-mainoeuvre$#',      'reel_mainoeuvre.php', 'handle_reel_mo_list',   true, null],
+    ['POST',   '#^/chantiers/(?P<id>\d+)/reel-mainoeuvre$#',      'reel_mainoeuvre.php', 'handle_reel_mo_create', true, null],
+    ['POST',   '#^/chantiers/(?P<id>\d+)/reel-mainoeuvre/init$#', 'reel_mainoeuvre.php', 'handle_reel_mo_init',   true, null],
+    ['PUT',    '#^/reel-mainoeuvre/(?P<id>\d+)$#',                'reel_mainoeuvre.php', 'handle_reel_mo_update', true, null],
+    ['DELETE', '#^/reel-mainoeuvre/(?P<id>\d+)$#',                'reel_mainoeuvre.php', 'handle_reel_mo_delete', true, null],
 
-    // ── Factures fournisseurs Pennylane (admin + direction) ──────────────────
-    ['GET',    '#^/pennylane-achats$#',                         'pennylane_achats.php', 'handle_pennylane_achats_list',        true, 'direction'],
-    ['PUT',    '#^/pennylane-achats/(?P<id>\d+)$#',             'pennylane_achats.php', 'handle_pennylane_achats_update',      true, 'direction'],
-    ['GET',    '#^/pennylane-achats/(?P<id>\d+)/facture$#',     'pennylane_achats.php', 'handle_pennylane_achat_facture',      true, 'direction'],
-    ['GET',    '#^/chantiers/(?P<id>\d+)/pennylane-achats$#',   'pennylane_achats.php', 'handle_pennylane_achats_by_chantier', true, 'direction'],
+    // ── Factures fournisseurs Pennylane ──────────────────
+    ['GET',    '#^/pennylane-achats$#',                         'pennylane_achats.php', 'handle_pennylane_achats_list',        true, null],
+    ['PUT',    '#^/pennylane-achats/(?P<id>\d+)$#',             'pennylane_achats.php', 'handle_pennylane_achats_update',      true, null],
+    ['GET',    '#^/pennylane-achats/(?P<id>\d+)/facture$#',     'pennylane_achats.php', 'handle_pennylane_achat_facture',      true, null],
+    ['GET',    '#^/chantiers/(?P<id>\d+)/pennylane-achats$#',   'pennylane_achats.php', 'handle_pennylane_achats_by_chantier', true, null],
 
     // ── Sync Pennylane (admin uniquement) ────────────────────────────────────
     ['POST',   '#^/admin/pennylane-sync$#',        'admin/pennylane_sync.php', 'handle_pennylane_sync',        true, 'admin'],

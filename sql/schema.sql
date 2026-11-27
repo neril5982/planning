@@ -164,6 +164,8 @@ CREATE TABLE IF NOT EXISTS devis (
     echeancier            JSON          DEFAULT NULL,
     date_limite_reglement DATE          DEFAULT NULL,
     mentions              TEXT          DEFAULT NULL,
+    remise_type           ENUM('pct','montant') DEFAULT NULL,  -- remise globale sur le total HT
+    remise_valeur         DECIMAL(12,2) DEFAULT NULL,
     total_ht              DECIMAL(12,2) NOT NULL DEFAULT 0,
     total_ttc             DECIMAL(12,2) NOT NULL DEFAULT 0,
     created_by            INT UNSIGNED  DEFAULT NULL,
@@ -187,6 +189,8 @@ CREATE TABLE IF NOT EXISTS devis_lignes (
     unite         VARCHAR(20)       DEFAULT NULL,
     quantite      DECIMAL(12,3)     DEFAULT NULL,
     prix_unitaire DECIMAL(12,2)     DEFAULT NULL,
+    remise_type   ENUM('pct','montant') DEFAULT NULL,  -- remise sur le montant de l'article
+    remise_valeur DECIMAL(12,2)     DEFAULT NULL,
     PRIMARY KEY (id),
     KEY idx_devis_lignes_devis (devis_id, position),
     CONSTRAINT fk_devis_ligne_devis FOREIGN KEY (devis_id) REFERENCES devis (id) ON DELETE CASCADE

@@ -35,12 +35,29 @@ function devisFmtDateLong(iso) {
   return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+// Montant de la remise sur une base HT : 'pct' = pourcentage, 'montant' = € déduits.
+// Même calcul que devis_remise() côté API.
+function devisRemise(base, type, valeur) {
+  const v = devisParseNum(valeur);
+  if (!type || !v) return 0;
+  return devisRound2(type === 'pct' ? base * v / 100 : v);
+}
+
+// Libellé court d'une remise (« 10 % » / « 50,00 € »), '' si aucune
+function devisRemiseLabel(type, valeur) {
+  const v = devisParseNum(valeur);
+  if (!type || !v) return '';
+  return type === 'pct' ? `${devisFmtNum(v)} %` : devisFmtEur(v);
+}
+
 // Numérotation hiérarchique (section "1", articles "1.1", "1.2"…) + montants + sous-totaux.
-function devisCompute(lignes, tauxTva) {
+// Montant d'un article = quantité × P.U. − remise de ligne ; la remise globale s'applique
+// ensuite sur la somme des articles (htBrut) pour donner le total HT.
+function devisCompute(lignes, tauxTva, remiseType = null, remiseValeur = null) {
   let sec = 0, art = 0, ht = 0;
   let currentSection = null;
   const rows = lignes.map(l => {
-    const r = { ...l, ref: '', montant: null };
+    const r = { ...l, ref: '', montant: null, brut: null, remise: 0 };
     if (l.type === 'section') {
       sec++; art = 0;
       r.ref = String(sec);
@@ -50,16 +67,22 @@ function devisCompute(lignes, tauxTva) {
       art++;
       r.ref = sec ? `${sec}.${art}` : String(art);
       const q = devisParseNum(l.quantite), pu = devisParseNum(l.prix_unitaire);
-      r.montant = q !== null && pu !== null ? devisRound2(q * pu) : null;
+      if (q !== null && pu !== null) {
+        r.brut = devisRound2(q * pu);
+        r.remise = devisRemise(r.brut, l.remise_type, l.remise_valeur);
+        r.montant = devisRound2(r.brut - r.remise);
+      }
       ht += r.montant || 0;
       if (currentSection) currentSection.sousTotal += r.montant || 0;
     }
     return r;
   });
   rows.forEach(r => { if (r.type === 'section') r.sousTotal = devisRound2(r.sousTotal); });
-  ht = devisRound2(ht);
+  const htBrut = devisRound2(ht);
+  const remise = devisRemise(htBrut, remiseType, remiseValeur);
+  ht = devisRound2(htBrut - remise);
   const tva = devisRound2(ht * (devisParseNum(tauxTva) || 0) / 100);
-  return { rows, ht, tva, ttc: devisRound2(ht + tva) };
+  return { rows, htBrut, remise, ht, tva, ttc: devisRound2(ht + tva) };
 }
 
 // ── Conditions générales (texte repris du devis Excel Moncomble) ──────────────
@@ -145,19 +168,22 @@ function devisWrapSheetsForPrint(view, devis, emetteur) {
 }
 
 function renderDevisDocument(devis, emetteur) {
-  const { rows, ht, tva, ttc } = devisCompute(devis.lignes, devis.taux_tva);
+  const { rows, htBrut, remise, ht, tva, ttc } = devisCompute(devis.lignes, devis.taux_tva, devis.remise_type, devis.remise_valeur);
   const nl = s => esc(s).replace(/\n/g, '<br>');
+  // Colonne « Remise » uniquement si au moins un article en porte une
+  const colRemise = rows.some(r => r.remise);
+  const nCols = colRemise ? 7 : 6;
   const brand = `--dv-c1:${emetteur.couleur};--dv-c2:${emetteur.couleur2}`;
   const draft = devis.statut !== 'finalise';
 
   const lignesHtml = rows.map(r => {
     if (r.type === 'section') {
       return `<tr class="dvd-row-section"><td class="dvd-ref">${r.ref}</td>
-        <td colspan="4">${esc(r.designation) || '<em>Section sans titre</em>'}</td>
+        <td colspan="${nCols - 2}">${esc(r.designation) || '<em>Section sans titre</em>'}</td>
         <td class="dvd-num">${devisFmtEur(r.sousTotal)}</td></tr>`;
     }
     if (r.type === 'texte') {
-      return `<tr class="dvd-row-texte"><td></td><td colspan="5">${nl(r.designation)}</td></tr>`;
+      return `<tr class="dvd-row-texte"><td></td><td colspan="${nCols - 1}">${nl(r.designation)}</td></tr>`;
     }
     return `<tr class="dvd-row-article">
       <td class="dvd-ref">${r.ref}</td>
@@ -165,6 +191,7 @@ function renderDevisDocument(devis, emetteur) {
       <td class="dvd-center">${esc(devisUnite(r.unite))}</td>
       <td class="dvd-num">${devisFmtNum(devisParseNum(r.quantite))}</td>
       <td class="dvd-num">${devisParseNum(r.prix_unitaire) !== null ? devisFmtEur(devisParseNum(r.prix_unitaire)) : ''}</td>
+      ${colRemise ? `<td class="dvd-num dvd-remise">${r.remise ? '−' + devisRemiseLabel(r.remise_type, r.remise_valeur) : ''}</td>` : ''}
       <td class="dvd-num dvd-strong">${r.montant !== null ? devisFmtEur(r.montant) : ''}</td>
     </tr>`;
   }).join('');
@@ -219,12 +246,12 @@ function renderDevisDocument(devis, emetteur) {
       </div>
 
       <table class="dvd-table">
-        <colgroup><col style="width:11mm"><col><col style="width:16mm"><col style="width:16mm"><col style="width:24mm"><col style="width:27mm"></colgroup>
+        <colgroup><col style="width:11mm"><col><col style="width:16mm"><col style="width:16mm"><col style="width:24mm">${colRemise ? '<col style="width:19mm">' : ''}<col style="width:27mm"></colgroup>
         <thead><tr>
           <th>Réf.</th><th style="text-align:left">Désignation</th><th>Unité</th>
-          <th class="dvd-num">Qté</th><th class="dvd-num">P.U. HT</th><th class="dvd-num">Montant HT</th>
+          <th class="dvd-num">Qté</th><th class="dvd-num">P.U. HT</th>${colRemise ? '<th class="dvd-num">Remise</th>' : ''}<th class="dvd-num">Montant HT</th>
         </tr></thead>
-        <tbody>${lignesHtml || '<tr><td colspan="6" class="dvd-center" style="padding:8mm;color:#9CA3AF">Aucune ligne</td></tr>'}</tbody>
+        <tbody>${lignesHtml || `<tr><td colspan="${nCols}" class="dvd-center" style="padding:8mm;color:#9CA3AF">Aucune ligne</td></tr>`}</tbody>
       </table>
 
       <div class="dvd-bottom">
@@ -236,7 +263,10 @@ function renderDevisDocument(devis, emetteur) {
           ${banque}
         </div>
         <div class="dvd-totaux">
-          <div class="dvd-kv"><span>Total HT</span><span>${devisFmtEur(ht)}</span></div>
+          ${remise ? `
+          <div class="dvd-kv"><span>Total HT avant remise</span><span>${devisFmtEur(htBrut)}</span></div>
+          <div class="dvd-kv dvd-remise"><span>Remise${devis.remise_type === 'pct' ? ' ' + devisRemiseLabel('pct', devis.remise_valeur) : ''}</span><span>−${devisFmtEur(remise)}</span></div>` : ''}
+          <div class="dvd-kv"><span>Total HT${remise ? ' net' : ''}</span><span>${devisFmtEur(ht)}</span></div>
           <div class="dvd-kv"><span>TVA ${devisFmtNum(devisParseNum(devis.taux_tva))} %</span><span>${devisFmtEur(tva)}</span></div>
           <div class="dvd-ttc"><span>Total TTC</span><span>${devisFmtEur(ttc)}</span></div>
         </div>

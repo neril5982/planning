@@ -96,6 +96,10 @@ stateless) — la déconnexion réelle se fait en supprimant le token côté cli
 avoir positionné `$current_page` pour la sidebar), qui lit le cookie `plan_token`, décode le JWT,
 et redirige vers `/login.php?next=...` si absent/invalide.
 
+**Accueil** (`public/index.php`) : tuiles générées depuis `$_nav_sections` / `$_nav_admin` de la
+sidebar (incluse avant le contenu) — clé `desc` = sous-titre de la tuile. Un module ajouté au menu
+apparaît donc automatiquement sur l'accueil, filtré par rôle.
+
 **Sidebar** (`public/includes/sidebar.php`) : sections repliables définies dans `$_nav_sections`
 (accordéon géré par JS générique dans `footer.php`, piloté par `data-nav-toggle`/`data-nav-open`
 — pas besoin de coder un toggle par section). Un item admin-only (`$_nav_admin`) s'ajoute sous un
@@ -145,8 +149,7 @@ l'activation de compte créé par un admin (`api/admin/users.php` → `handle_ad
 
 ### Module Gestion → Devis
 
-- **Accès** : admin + direction (`require_auth('direction')`, même contrôle manuel dans `devis.php` /
-  `devis_edit.php`). Premier sous-menu de Gestion.
+- **Accès** : tout utilisateur connecté (seul Paramètres est réservé à l'admin). Premier sous-menu de Gestion.
 - **Schéma** : `devis` (en-tête, `statut` ENUM('brouillon','finalise'), `echeancier` JSON
   `[{libelle, pourcentage}]`, `total_ht`/`total_ttc` recalculés par l'API à chaque écriture pour la
   liste) + `devis_lignes` ordonnées par `position`, `type` ∈ `section` (titre de lot, sous-total) /
@@ -174,6 +177,18 @@ l'activation de compte créé par un admin (`api/admin/users.php` → `handle_ad
   Polices standard PDF (WinAnsi) : `dvpTxt()` remplace les espaces fines d'`Intl` fr-FR, sinon
   caractères illisibles. Logo webp converti en PNG via canvas. PDF de l'état affiché (pas besoin
   d'enregistrer avant).
+- **Responsive** (`devis.css`, section « Responsive ») : panneau latéral sous la feuille < 1280px ;
+  lignes pilotées par une **container query** sur `.dve-lines-wrap` (tableau compact ≤ 860px,
+  cartes ≤ 600px) plutôt que par la largeur d'écran, la feuille changeant de largeur selon la
+  sidebar. Écrans tactiles (`hover: none`) : actions toujours visibles, glisser-déposer remplacé
+  par ↑/↓ (`moveLineStep()`) ; la poignée est masquée en `visibility` (jamais `display: none`,
+  qui décale toute la grille). Aperçu A4 réduit par `zoom` (`fitPreview()`).
+- **Remises** (`sql/migration_devis_remise.sql`) : `remise_type` ('pct' | 'montant') + `remise_valeur`
+  sur `devis` (remise globale, appliquée au total HT des articles) et sur `devis_lignes` (article :
+  montant = qté × P.U. − remise). Calcul dupliqué `devisRemise()`/`devisCompute()` (JS) ↔
+  `devis_remise()`/`devis_totaux()` (PHP) — garder les deux alignés. Type `NULL` = pas de remise (le
+  front n'envoie le type que si une valeur est saisie). Colonne « Remise » affichée dans le document
+  et le PDF seulement si une ligne en porte une ; remise > montant refusée à la finalisation.
 - **Unités** : `devisUnite()` normalise « m2 »/« m3 » en « m² »/« m³ » (saisie, aperçu, PDF).
 - **Coordonnées émetteur** (adresse, SIRET, IBAN, logo, couleurs) : `DEVIS_EMETTEURS` dans
   `config.php`, une entrée par entreprise — les champs RVM sont à compléter.
@@ -193,7 +208,11 @@ deux sociétés Pennylane et au rattachement des factures aux chantiers.
   filtre de date, puis `delete_pennylane_achats_absents()` — garde-fou si aucune facture reçue).
   Lancée depuis Paramètres (`POST /admin/pennylane-sync`, `exec` en arrière-plan, refus 409 si déjà
   en cours), log `logs/pennylane_sync.log`, sentinelle de fin `=== Pennylane Sync OK|ERROR` lue par
-  `GET /admin/pennylane-sync-status` (log figé > 10 min = plus considéré en cours).
+  `GET /admin/pennylane-sync-status`. « En cours » = pas de sentinelle **et** processus vivant :
+  le PID lancé est stocké dans `logs/pennylane_sync.pid` (`PENNYLANE_SYNC_PID`) et vérifié via
+  `/proc` (zombie = mort, php-fpm étant PID 1 dans Docker) ; processus mort sans sentinelle →
+  `failed`, relançable, cause visible dans le log. Sans fichier PID : repli « log figé > 10 min ».
+  Binaire CLI : `PHP_CLI_BINARY` (défaut `PHP_BINDIR/php`).
   `docker compose exec php php /var/www/html/sync/sync_pennylane.php` pour la lancer à la main.
 - **PDF** : `pennylane_ensure_facture_pdf()` télécharge `public_file_url` une seule fois dans
   `storage/pennylane/` (nom aléatoire, hors `public/`), retry sur 429. Servi par

@@ -9,9 +9,9 @@
   <a href="/changelog.php" title="Voir le changelog" style="font-family:monospace">v<?= defined('APP_VERSION') ? APP_VERSION : '' ?></a>
   <?php endif; ?>
 </footer>
-<script src="/assets/js/app.js"></script>
+<script src="<?= htmlspecialchars(asset_url('/assets/js/app.js')) ?>"></script>
 <?php foreach ($extra_scripts ?? [] as $src): ?>
-<script src="<?= htmlspecialchars($src) ?>"></script>
+<script src="<?= htmlspecialchars(asset_url($src)) ?>"></script>
 <?php endforeach; ?>
 <script>
 (function () {

@@ -1,3 +1,19 @@
+<?php
+// URL d'un CSS/JS local suffixée par ?v=<version>-<date de modif.> : chaque nouvelle version (ou
+// fichier modifié) change l'URL et force le navigateur à recharger au lieu de servir son cache.
+// Les URL externes (CDN) sont laissées telles quelles.
+if (!function_exists('asset_url')) {
+    function asset_url(string $path): string
+    {
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            return $path;
+        }
+        $mtime = @filemtime(dirname(__DIR__) . $path);
+        $v     = (defined('APP_VERSION') ? APP_VERSION : '') . ($mtime ? '-' . $mtime : '');
+        return $v !== '' ? $path . '?v=' . rawurlencode($v) : $path;
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -19,9 +35,9 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="<?= htmlspecialchars(asset_url('/assets/css/style.css')) ?>">
 <?php foreach ($extra_styles ?? [] as $href): ?>
-  <link rel="stylesheet" href="<?= htmlspecialchars($href) ?>">
+  <link rel="stylesheet" href="<?= htmlspecialchars(asset_url($href)) ?>">
 <?php endforeach; ?>
 </head>
 <body class="page-bg text-gray-900 antialiased">

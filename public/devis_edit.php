@@ -1,10 +1,6 @@
 <?php
 $current_page = '/devis_edit.php';
 require 'includes/auth_check.php';
-if (!in_array($current_user['role'] ?? '', ['admin', 'direction'], true)) {
-    header('Location: /index.php');
-    exit;
-}
 $_devis_id = (int)($_GET['id'] ?? 0);
 if (!$_devis_id) {
     header('Location: /devis.php');

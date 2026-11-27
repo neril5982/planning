@@ -59,7 +59,7 @@ function renderDevisTable() {
       <tbody>
         ${rows.map(d => `
           <tr data-id="${d.id}">
-            <td class="whitespace-nowrap">
+            <td class="dv-c-num whitespace-nowrap">
               <div class="flex items-center gap-2.5">
                 <span class="inline-flex justify-center shrink-0" style="width:22px">
                   <img src="${DV_MINI_LOGO[d.entreprise] || ''}" alt="${esc(d.entreprise)}" title="${esc(d.entreprise)}" style="height:22px;object-fit:contain">
@@ -67,15 +67,15 @@ function renderDevisTable() {
                 <span class="font-semibold text-gray-900">${esc(d.numero)}</span>
               </div>
             </td>
-            <td style="max-width:420px">
+            <td class="dv-c-client" style="max-width:420px">
               <div class="font-medium text-gray-900 truncate">${esc(d.client_nom) || '<span class="text-gray-400 font-normal">Client non renseigné</span>'}</div>
               <div class="text-xs text-gray-500 truncate">${esc(d.objet) || '—'}</div>
             </td>
-            <td class="text-gray-600 whitespace-nowrap">${devisFmtDate(d.date_devis)}</td>
-            <td class="text-right tabular-nums whitespace-nowrap">${devisFmtEur(d.total_ht)}</td>
-            <td class="text-right tabular-nums font-semibold text-gray-900 whitespace-nowrap">${devisFmtEur(d.total_ttc)}</td>
-            <td>${devisStatusBadge(d.statut)}</td>
-            <td class="text-right whitespace-nowrap">
+            <td class="dv-c-date text-gray-600 whitespace-nowrap">${devisFmtDate(d.date_devis)}</td>
+            <td class="dv-c-ht text-right tabular-nums whitespace-nowrap">${devisFmtEur(d.total_ht)}</td>
+            <td class="dv-c-ttc text-right tabular-nums font-semibold text-gray-900 whitespace-nowrap">${devisFmtEur(d.total_ttc)}</td>
+            <td class="dv-c-statut">${devisStatusBadge(d.statut)}</td>
+            <td class="dv-c-actions text-right whitespace-nowrap">
               <div class="dv-row-actions inline-flex gap-1">
                 <button type="button" class="dv-icon-btn" data-action="pdf" title="Télécharger le PDF">${DV_ICON.download}</button>
                 <button type="button" class="dv-icon-btn" data-action="print" title="Imprimer">${DV_ICON.print}</button>

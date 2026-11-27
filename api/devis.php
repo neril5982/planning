@@ -5,6 +5,7 @@ declare(strict_types=1);
 const DEVIS_LIGNE_TYPES = ['section', 'article', 'texte'];
 const DEVIS_ENTREPRISES = ['Moncomble', 'RVM'];
 const DEVIS_TAUX_TVA    = [0.0, 5.5, 10.0, 20.0];
+const DEVIS_REMISE_TYPES = ['pct', 'montant'];
 
 const DEVIS_ECHEANCIER_DEFAUT = [
     ['libelle' => 'Acompte à la commande',          'pourcentage' => 30],
@@ -17,7 +18,7 @@ const DEVIS_MENTIONS_DEFAUT = 'Non repris tous travaux non explicitement décrit
 
 const DEVIS_COLUMNS = 'id, numero, entreprise, statut, date_devis, date_validite, client_nom, client_adresse,
     chantier_adresse, objet, taux_tva, moyen_reglement, echeancier, date_limite_reglement, mentions,
-    total_ht, total_ttc, finalise_at, created_at, updated_at';
+    remise_type, remise_valeur, total_ht, total_ttc, finalise_at, created_at, updated_at';
 
 function devis_row_out(array $row): array
 {
@@ -37,6 +38,8 @@ function devis_row_out(array $row): array
         'echeancier'            => $row['echeancier'] ? json_decode($row['echeancier'], true) : [],
         'date_limite_reglement' => $row['date_limite_reglement'],
         'mentions'              => $row['mentions'] ?? '',
+        'remise_type'           => $row['remise_type'],
+        'remise_valeur'         => $row['remise_valeur'] !== null ? (float)$row['remise_valeur'] : null,
         'total_ht'              => (float)$row['total_ht'],
         'total_ttc'             => (float)$row['total_ttc'],
         'finalise_at'           => $row['finalise_at'],
@@ -58,7 +61,8 @@ function devis_out(PDO $pdo, int $id): ?array
     $out = devis_row_out($row);
 
     $stmt = $pdo->prepare(
-        'SELECT type, designation, unite, quantite, prix_unitaire FROM devis_lignes WHERE devis_id = ? ORDER BY position ASC'
+        'SELECT type, designation, unite, quantite, prix_unitaire, remise_type, remise_valeur
+         FROM devis_lignes WHERE devis_id = ? ORDER BY position ASC'
     );
     $stmt->execute([$id]);
     $out['lignes'] = array_map(fn($l) => [
@@ -67,6 +71,8 @@ function devis_out(PDO $pdo, int $id): ?array
         'unite'         => $l['unite'] ?? '',
         'quantite'      => $l['quantite'] !== null ? (float)$l['quantite'] : null,
         'prix_unitaire' => $l['prix_unitaire'] !== null ? (float)$l['prix_unitaire'] : null,
+        'remise_type'   => $l['remise_type'],
+        'remise_valeur' => $l['remise_valeur'] !== null ? (float)$l['remise_valeur'] : null,
     ], $stmt->fetchAll());
 
     return $out;
@@ -97,16 +103,55 @@ function devis_next_numero(PDO $pdo, string $date): string
     }
 }
 
-function devis_totaux(array $lignes, float $tauxTva): array
+// Montant de la remise sur une base HT : 'pct' = pourcentage, 'montant' = € déduits.
+// Même calcul que devisRemise() côté JS (devis_doc.js).
+function devis_remise(float $base, ?string $type, ?float $valeur): float
+{
+    if (!$type || !$valeur) {
+        return 0.0;
+    }
+    return round($type === 'pct' ? $base * $valeur / 100 : $valeur, 2);
+}
+
+// Montant net d'un article (quantité × P.U. − remise de ligne). Même calcul que devisCompute().
+function devis_ligne_montant(array $l): float
+{
+    $brut = round((float)$l['quantite'] * (float)$l['prix_unitaire'], 2);
+    return round($brut - devis_remise($brut, $l['remise_type'] ?? null, $l['remise_valeur'] ?? null), 2);
+}
+
+// [HT net, TTC] : somme des articles nets, moins la remise globale, puis TVA.
+function devis_totaux(array $lignes, float $tauxTva, ?string $remiseType = null, ?float $remiseValeur = null): array
 {
     $ht = 0.0;
     foreach ($lignes as $l) {
         if ($l['type'] === 'article') {
-            $ht += round((float)$l['quantite'] * (float)$l['prix_unitaire'], 2);
+            $ht += devis_ligne_montant($l);
         }
     }
     $ht = round($ht, 2);
+    $ht = round($ht - devis_remise($ht, $remiseType, $remiseValeur), 2);
     return [$ht, round($ht + round($ht * $tauxTva / 100, 2), 2)];
+}
+
+// Valide une remise (type + valeur) saisie ; renvoie [type, valeur] (null/null si pas de remise)
+// ou un message d'erreur.
+function devis_parse_remise(mixed $type, mixed $valeur): array|string
+{
+    $v = devis_nullable_number($valeur);
+    if ($v === null || $v == 0) {
+        return [null, null];
+    }
+    if (is_nan($v) || $v < 0) {
+        return 'Remise invalide';
+    }
+    if (!in_array($type, DEVIS_REMISE_TYPES, true)) {
+        return 'Type de remise invalide';
+    }
+    if ($type === 'pct' && $v > 100) {
+        return 'Remise supérieure à 100 %';
+    }
+    return [$type, round($v, 2)];
 }
 
 function devis_valid_date(string $v): bool
@@ -171,6 +216,12 @@ function validate_devis_input(array $body): array
         $echeancier[] = ['libelle' => $libelle, 'pourcentage' => (float)$pct];
     }
 
+    $remise = devis_parse_remise($body['remise_type'] ?? null, $body['remise_valeur'] ?? null);
+    if (is_string($remise)) {
+        $errors['remise_valeur'] = $remise;
+        $remise = [null, null];
+    }
+
     $lignes = [];
     foreach ((array)($body['lignes'] ?? []) as $i => $l) {
         $type = (string)($l['type'] ?? '');
@@ -184,6 +235,8 @@ function validate_devis_input(array $body): array
             'unite'         => null,
             'quantite'      => null,
             'prix_unitaire' => null,
+            'remise_type'   => null,
+            'remise_valeur' => null,
         ];
         if ($type === 'article') {
             $ligne['unite']         = mb_substr(trim((string)($l['unite'] ?? '')), 0, 20) ?: null;
@@ -194,6 +247,12 @@ function validate_devis_input(array $body): array
             }
             if (is_float($ligne['prix_unitaire']) && is_nan($ligne['prix_unitaire'])) {
                 $errors["lignes.$i.prix_unitaire"] = 'Prix unitaire invalide';
+            }
+            $r = devis_parse_remise($l['remise_type'] ?? null, $l['remise_valeur'] ?? null);
+            if (is_string($r)) {
+                $errors["lignes.$i.remise_valeur"] = $r;
+            } else {
+                [$ligne['remise_type'], $ligne['remise_valeur']] = $r;
             }
         }
         $lignes[] = $ligne;
@@ -220,6 +279,8 @@ function validate_devis_input(array $body): array
         'echeancier'            => json_encode($echeancier, JSON_UNESCAPED_UNICODE),
         'date_limite_reglement' => $dates['date_limite_reglement'],
         'mentions'              => trim((string)($body['mentions'] ?? '')),
+        'remise_type'           => $remise[0],
+        'remise_valeur'         => $remise[1],
     ];
 
     return [$fields, $lignes];
@@ -246,10 +307,16 @@ function devis_check_finalisable(array $devis): void
             }
             if ($l['quantite'] === null || $l['prix_unitaire'] === null) {
                 $errors["lignes.$i.montant"] = 'Quantité et prix unitaire requis';
+            } elseif (devis_ligne_montant($l) < 0) {
+                $errors["lignes.$i.remise_valeur"] = 'Remise supérieure au montant de la ligne';
             }
         } elseif ($l['type'] === 'section' && trim($l['designation']) === '') {
             $errors["lignes.$i.designation"] = 'Titre de section requis';
         }
+    }
+
+    if ($articles && devis_totaux($devis['lignes'], 0, $devis['remise_type'], $devis['remise_valeur'])[0] < 0) {
+        $errors['remise_valeur'] = 'Remise globale supérieure au total HT';
     }
 
     if ($devis['echeancier']) {
@@ -268,32 +335,35 @@ function devis_save_lignes(PDO $pdo, int $devisId, array $lignes): void
 {
     $pdo->prepare('DELETE FROM devis_lignes WHERE devis_id = ?')->execute([$devisId]);
     $ins = $pdo->prepare(
-        'INSERT INTO devis_lignes (devis_id, position, type, designation, unite, quantite, prix_unitaire)
-         VALUES (?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO devis_lignes (devis_id, position, type, designation, unite, quantite, prix_unitaire,
+            remise_type, remise_valeur)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     foreach (array_values($lignes) as $pos => $l) {
         $ins->execute([
             $devisId, $pos, $l['type'], $l['designation'], $l['unite'], $l['quantite'], $l['prix_unitaire'],
+            $l['remise_type'] ?? null, $l['remise_valeur'] ?? null,
         ]);
     }
 }
 
 function devis_insert(PDO $pdo, array $fields, array $lignes, ?int $userId): int
 {
-    [$ht, $ttc] = devis_totaux($lignes, $fields['taux_tva']);
+    [$ht, $ttc] = devis_totaux($lignes, $fields['taux_tva'], $fields['remise_type'], $fields['remise_valeur']);
 
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
             'INSERT INTO devis (numero, entreprise, statut, date_devis, date_validite, client_nom, client_adresse,
                 chantier_adresse, objet, taux_tva, moyen_reglement, echeancier, date_limite_reglement, mentions,
-                total_ht, total_ttc, created_by)
-             VALUES (?, ?, \'brouillon\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                remise_type, remise_valeur, total_ht, total_ttc, created_by)
+             VALUES (?, ?, \'brouillon\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )->execute([
             $fields['numero'], $fields['entreprise'], $fields['date_devis'], $fields['date_validite'],
             $fields['client_nom'], $fields['client_adresse'], $fields['chantier_adresse'], $fields['objet'],
             $fields['taux_tva'], $fields['moyen_reglement'], $fields['echeancier'],
-            $fields['date_limite_reglement'], $fields['mentions'], $ht, $ttc, $userId,
+            $fields['date_limite_reglement'], $fields['mentions'], $fields['remise_type'], $fields['remise_valeur'],
+            $ht, $ttc, $userId,
         ]);
         $id = (int)$pdo->lastInsertId();
         devis_save_lignes($pdo, $id, $lignes);
@@ -351,6 +421,8 @@ function handle_devis_create(string $method, array $params, ?array $user): void
         'echeancier'            => json_encode(DEVIS_ECHEANCIER_DEFAUT, JSON_UNESCAPED_UNICODE),
         'date_limite_reglement' => null,
         'mentions'              => DEVIS_MENTIONS_DEFAUT,
+        'remise_type'           => null,
+        'remise_valeur'         => null,
     ];
     $lignes = [
         ['type' => 'section', 'designation' => '', 'unite' => null, 'quantite' => null, 'prix_unitaire' => null],
@@ -379,20 +451,22 @@ function handle_devis_update(string $method, array $params, ?array $user): void
         json_error('Données invalides', 409, ['numero' => 'Ce numéro de devis existe déjà']);
     }
 
-    [$ht, $ttc] = devis_totaux($lignes, $fields['taux_tva']);
+    [$ht, $ttc] = devis_totaux($lignes, $fields['taux_tva'], $fields['remise_type'], $fields['remise_valeur']);
 
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
             'UPDATE devis SET numero = ?, entreprise = ?, date_devis = ?, date_validite = ?, client_nom = ?,
                 client_adresse = ?, chantier_adresse = ?, objet = ?, taux_tva = ?, moyen_reglement = ?,
-                echeancier = ?, date_limite_reglement = ?, mentions = ?, total_ht = ?, total_ttc = ?
+                echeancier = ?, date_limite_reglement = ?, mentions = ?, remise_type = ?, remise_valeur = ?,
+                total_ht = ?, total_ttc = ?
              WHERE id = ?'
         )->execute([
             $fields['numero'], $fields['entreprise'], $fields['date_devis'], $fields['date_validite'],
             $fields['client_nom'], $fields['client_adresse'], $fields['chantier_adresse'], $fields['objet'],
             $fields['taux_tva'], $fields['moyen_reglement'], $fields['echeancier'],
-            $fields['date_limite_reglement'], $fields['mentions'], $ht, $ttc, $id,
+            $fields['date_limite_reglement'], $fields['mentions'], $fields['remise_type'], $fields['remise_valeur'],
+            $ht, $ttc, $id,
         ]);
         devis_save_lignes($pdo, $id, $lignes);
         $pdo->commit();
@@ -446,6 +520,8 @@ function handle_devis_duplicate(string $method, array $params, ?array $user): vo
         'echeancier'            => json_encode($src['echeancier'], JSON_UNESCAPED_UNICODE),
         'date_limite_reglement' => null,
         'mentions'              => $src['mentions'],
+        'remise_type'           => $src['remise_type'],
+        'remise_valeur'         => $src['remise_valeur'],
     ];
 
     $id = devis_insert($pdo, $fields, $src['lignes'], isset($user['sub']) ? (int)$user['sub'] : null);

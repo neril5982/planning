@@ -14,7 +14,10 @@ const DVE_ICON = {
   trash:  '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
   dup:    '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg>',
   grip:   '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor"><circle cx="3" cy="3" r="1.4"/><circle cx="9" cy="3" r="1.4"/><circle cx="3" cy="8" r="1.4"/><circle cx="9" cy="8" r="1.4"/><circle cx="3" cy="13" r="1.4"/><circle cx="9" cy="13" r="1.4"/></svg>',
+  up:     '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg>',
+  down:   '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>',
   plus:   '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>',
+  pct:    '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>',
   x:      '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
@@ -29,11 +32,19 @@ let dvDragIdx = null;
 const isFinalise = () => dv.statut === 'finalise';
 const emetteur   = () => DEVIS_EMETTEURS[dv.entreprise] || Object.values(DEVIS_EMETTEURS)[0];
 const numStr     = n => (n === null || n === undefined ? '' : String(n).replace('.', ','));
+// Type de remise envoyé à l'API seulement si une valeur est saisie (sinon pas de remise)
+const remiseTypeOut = (type, valeur) => (devisParseNum(valeur) ? type : null);
+const computeAll = () => devisCompute(dv.lignes, dv.taux_tva, dv.remise_type, dv.remise_valeur);
 
 function fromServer(d) {
   return {
     ...d,
-    lignes: d.lignes.map(l => ({ ...l, unite: devisUnite(l.unite), quantite: numStr(l.quantite), prix_unitaire: numStr(l.prix_unitaire) })),
+    remise_type: d.remise_type || 'pct', // type affiché par défaut dans le sélecteur % / €
+    remise_valeur: numStr(d.remise_valeur),
+    lignes: d.lignes.map(l => ({
+      ...l, unite: devisUnite(l.unite), quantite: numStr(l.quantite), prix_unitaire: numStr(l.prix_unitaire),
+      remise_valeur: numStr(l.remise_valeur),
+    })),
     echeancier: (d.echeancier || []).map(e => ({ libelle: e.libelle, pourcentage: numStr(e.pourcentage) })),
   };
 }
@@ -44,10 +55,12 @@ function toPayload() {
     client_nom: dv.client_nom, client_adresse: dv.client_adresse, chantier_adresse: dv.chantier_adresse,
     objet: dv.objet, taux_tva: dv.taux_tva, moyen_reglement: dv.moyen_reglement,
     date_limite_reglement: dv.date_limite_reglement || '', mentions: dv.mentions,
+    remise_type: remiseTypeOut(dv.remise_type, dv.remise_valeur), remise_valeur: devisParseNum(dv.remise_valeur),
     echeancier: dv.echeancier.map(e => ({ libelle: e.libelle, pourcentage: devisParseNum(e.pourcentage) ?? 0 })),
     lignes: dv.lignes.map(l => ({
       type: l.type, designation: l.designation, unite: l.unite || '',
       quantite: devisParseNum(l.quantite), prix_unitaire: devisParseNum(l.prix_unitaire),
+      remise_type: remiseTypeOut(l.remise_type, l.remise_valeur), remise_valeur: devisParseNum(l.remise_valeur),
     })),
   };
 }
@@ -119,8 +132,8 @@ function renderAll() {
   const showEditor = !isFinalise() && dvMode === 'edit';
   root.innerHTML = `
     ${renderTopbar()}
-    <div class="px-4 py-5 sm:px-6 grid gap-6 items-start" style="grid-template-columns:minmax(0,1fr) ${showEditor ? '320px' : '300px'}">
-      <div id="dve-main">${showEditor ? renderPaper() : `<div class="dv-preview-wrap">${renderDevisDocument(forDocument(), e)}</div>`}</div>
+    <div class="dve-layout px-3 py-4 sm:px-6 sm:py-5 ${showEditor ? '' : 'is-preview'}">
+      <div id="dve-main" class="min-w-0">${showEditor ? renderPaper() : `<div class="dv-preview-wrap">${renderDevisDocument(forDocument(), e)}</div>`}</div>
       <aside class="dve-side flex flex-col gap-4" id="dve-side">${renderSide(showEditor)}</aside>
     </div>`;
 
@@ -130,7 +143,20 @@ function renderAll() {
   }
   refreshComputed();
   refreshInvalid();
+  fitPreview();
 }
+
+// Aperçu A4 (210 mm) réduit pour tenir dans la largeur disponible (mobile / tablette)
+function fitPreview() {
+  const wrap = document.querySelector('.dv-preview-wrap');
+  const doc = wrap?.querySelector('.dvd');
+  if (!doc) return;
+  doc.style.zoom = '';
+  const sheetW = doc.querySelector('.dvd-sheet').offsetWidth;
+  const z = Math.min(1, wrap.clientWidth / sheetW);
+  if (z < 1) doc.style.zoom = z.toFixed(3);
+}
+window.addEventListener('resize', () => fitPreview());
 
 function renderTopbar() {
   const fin = isFinalise();
@@ -162,12 +188,12 @@ function renderPaper() {
   const e = emetteur();
   return `
   <div class="dve-paper">
-    <div class="px-6 pt-6 pb-5 sm:px-8 grid gap-6" style="grid-template-columns:minmax(0,1fr) auto">
+    <div class="px-4 pt-5 pb-5 sm:px-8 sm:pt-6 flex flex-wrap justify-between gap-x-6 gap-y-4">
       <div>
         <img src="${esc(e.logo)}" alt="${esc(e.raison_sociale)}" style="height:54px;max-width:240px;object-fit:contain;object-position:left">
         <div class="text-xs text-gray-500 mt-2 leading-relaxed">${esc(e.adresse).replace(/\n/g, '<br>')}${e.telephone ? `<br>Tél. ${esc(e.telephone)}` : ''}</div>
       </div>
-      <div class="grid gap-x-4 gap-y-1 items-center" style="grid-template-columns:auto 150px">
+      <div class="grid gap-x-4 gap-y-1 items-center" style="grid-template-columns:auto minmax(0,150px)">
         <label class="dve-label" style="margin:0" for="dve-date">Date du devis</label>
         <input id="dve-date" type="date" data-field="date_devis" value="${esc(dv.date_devis)}" class="dve-field" style="margin-left:0">
         <label class="dve-label" style="margin:0" for="dve-validite">Valable jusqu'au</label>
@@ -175,7 +201,7 @@ function renderPaper() {
       </div>
     </div>
 
-    <div class="px-6 sm:px-8 grid gap-4 md:grid-cols-2">
+    <div class="px-4 sm:px-8 grid gap-4 md:grid-cols-2">
       <div class="dve-box">
         <label class="dve-label">Adresse du chantier</label>
         <input data-field="chantier_adresse" value="${esc(dv.chantier_adresse)}" class="dve-field" placeholder="82 rue Faidherbe, Mouvaux">
@@ -189,7 +215,7 @@ function renderPaper() {
       </div>
     </div>
 
-    <div class="px-3 sm:px-5 pt-6 pb-2">
+    <div class="dve-lines-wrap px-2 sm:px-5 pt-6 pb-2">
       <div class="dve-lines-head">
         <span></span><span>Réf.</span><span>Désignation</span><span>Unité</span>
         <span style="text-align:right">Qté</span><span style="text-align:right">P.U. HT</span><span style="text-align:right">Montant HT</span><span></span>
@@ -202,7 +228,7 @@ function renderPaper() {
       </div>
     </div>
 
-    <div class="px-6 sm:px-8 py-5 grid gap-6 md:grid-cols-2 items-end" style="border-top:1px solid var(--c-card-border);margin-top:12px">
+    <div class="px-4 sm:px-8 py-5 grid gap-6 md:grid-cols-2 items-end" style="border-top:1px solid var(--c-card-border);margin-top:12px">
       <div>
         <label class="dve-label">Mentions en bas de devis</label>
         <textarea data-field="mentions" rows="2" class="dve-field text-sm">${esc(dv.mentions)}</textarea>
@@ -215,6 +241,9 @@ function renderPaper() {
 function lineHtml(l, i, r) {
   const actions = `
     <div class="dve-line-actions">
+      <button type="button" class="dv-icon-btn dve-touch-only" data-line-act="up" title="Monter">${DVE_ICON.up}</button>
+      <button type="button" class="dv-icon-btn dve-touch-only" data-line-act="down" title="Descendre">${DVE_ICON.down}</button>
+      ${l.type === 'article' ? `<button type="button" class="dv-icon-btn${l.remise_type ? ' active' : ''}" data-line-act="remise" title="Remise sur la ligne">${DVE_ICON.pct}</button>` : ''}
       <button type="button" class="dv-icon-btn" data-line-act="dup" title="Dupliquer la ligne">${DVE_ICON.dup}</button>
       <button type="button" class="dv-icon-btn danger" data-line-act="del" title="Supprimer la ligne">${DVE_ICON.trash}</button>
     </div>`;
@@ -238,18 +267,32 @@ function lineHtml(l, i, r) {
   return `<div class="dve-line" data-idx="${i}">
     ${handle}<div class="dve-ref" data-ref>${r.ref}</div>
     <textarea data-lf="designation" rows="1" class="dve-field" placeholder="Désignation de l'ouvrage">${esc(l.designation)}</textarea>
-    <input data-lf="unite" value="${esc(l.unite)}" list="dve-unites" class="dve-field" placeholder="U">
-    <input data-lf="quantite" value="${esc(l.quantite)}" inputmode="decimal" class="dve-field dve-num" placeholder="0">
-    <input data-lf="prix_unitaire" value="${esc(l.prix_unitaire)}" inputmode="decimal" class="dve-field dve-num" placeholder="0,00">
+    <input data-lf="unite" value="${esc(l.unite)}" list="dve-unites" class="dve-field" placeholder="Unité" title="Unité">
+    <input data-lf="quantite" value="${esc(l.quantite)}" inputmode="decimal" class="dve-field dve-num" placeholder="Qté" title="Quantité">
+    <input data-lf="prix_unitaire" value="${esc(l.prix_unitaire)}" inputmode="decimal" class="dve-field dve-num" placeholder="P.U. HT" title="Prix unitaire HT">
     <div class="dve-amount" data-amount></div>
     ${actions}
+    ${l.remise_type ? `
+    <div class="dve-remise-row">
+      <span>Remise</span>
+      <div class="dve-seg">${remiseSeg(l.remise_type, 'data-line-act="remise-type"')}</div>
+      <input data-lf="remise_valeur" value="${esc(l.remise_valeur)}" inputmode="decimal" class="dve-field dve-num" placeholder="0" title="Remise sur la ligne">
+      <span class="dve-remise-amount" data-remise-amount></span>
+      <button type="button" class="dv-icon-btn" data-line-act="remise-del" title="Retirer la remise">${DVE_ICON.x}</button>
+    </div>` : ''}
   </div>`;
+}
+
+// Sélecteur % / € (remise de ligne ou globale) ; `attr` porte l'action déclenchée au clic
+function remiseSeg(type, attr) {
+  return [['pct', '%'], ['montant', '€']].map(([v, label]) =>
+    `<button type="button" ${attr} data-value="${v}" class="${type === v ? 'active' : ''}">${label}</button>`).join('');
 }
 
 function renderLines() {
   const box = document.getElementById('dve-lines');
   if (!box) return;
-  const { rows } = devisCompute(dv.lignes, dv.taux_tva);
+  const { rows } = computeAll();
   let html = '';
   dv.lignes.forEach((l, i) => {
     html += lineHtml(l, i, rows[i]);
@@ -267,7 +310,9 @@ function renderSide(showEditor) {
   const totals = `
     <div class="dve-total-card">
       <div class="text-xs uppercase tracking-wider font-semibold opacity-75 mb-2">Total du devis</div>
-      <div class="row"><span>Total HT</span><span data-total="ht"></span></div>
+      <div class="row" data-remise-only><span>Total HT avant remise</span><span data-total="ht-brut"></span></div>
+      <div class="row" data-remise-only><span data-total="remise-label"></span><span data-total="remise"></span></div>
+      <div class="row"><span data-total="ht-label">Total HT</span><span data-total="ht"></span></div>
       <div class="row"><span data-total="tva-label"></span><span data-total="tva"></span></div>
       <div class="ttc"><span class="text-sm">Total TTC</span><strong data-total="ttc"></strong></div>
     </div>`;
@@ -294,6 +339,11 @@ function renderSide(showEditor) {
       <label class="dve-label mt-4">Taux de TVA</label>
       <div class="dve-tva-switch">
         ${[20, 10, 5.5, 0].map(t => `<button type="button" data-act="tva" data-value="${t}" class="${Number(dv.taux_tva) === t ? 'active' : ''}">${String(t).replace('.', ',')} %</button>`).join('')}
+      </div>
+      <label class="dve-label mt-4" for="dve-remise">Remise globale (sur le total HT)</label>
+      <div class="flex items-center gap-2">
+        <div class="dve-seg" id="dve-remise-seg">${remiseSeg(dv.remise_type, 'data-act="remise-type"')}</div>
+        <input id="dve-remise" data-field="remise_valeur" value="${esc(dv.remise_valeur)}" inputmode="decimal" class="dve-input" style="text-align:right" placeholder="Aucune">
       </div>
     </div>
 
@@ -335,13 +385,16 @@ function renderEcheancier() {
 
 // Met à jour références, montants, totaux, checklist sans re-render (préserve le focus).
 function refreshComputed() {
-  const { rows, ht, tva, ttc } = devisCompute(dv.lignes, dv.taux_tva);
+  const { rows, htBrut, remise, ht, tva, ttc } = computeAll();
+  const remiseLabel = `Remise${dv.remise_type === 'pct' && remise ? ' ' + devisRemiseLabel('pct', dv.remise_valeur) : ''}`;
 
   document.querySelectorAll('#dve-lines .dve-line').forEach(el => {
     const r = rows[Number(el.dataset.idx)];
     if (!r) return;
     const ref = el.querySelector('[data-ref]');
     if (ref) ref.textContent = r.ref;
+    const rem = el.querySelector('[data-remise-amount]');
+    if (rem) rem.textContent = r.remise ? `−${devisFmtEur(r.remise)} (brut ${devisFmtEur(r.brut)})` : '';
     const amt = el.querySelector('[data-amount]');
     if (!amt) return;
     const v = r.type === 'section' ? r.sousTotal : r.montant;
@@ -350,6 +403,11 @@ function refreshComputed() {
   });
 
   const set = (k, v) => document.querySelectorAll(`[data-total="${k}"]`).forEach(el => { el.textContent = v; });
+  set('ht-brut', devisFmtEur(htBrut));
+  set('remise-label', remiseLabel);
+  set('remise', `−${devisFmtEur(remise)}`);
+  set('ht-label', remise ? 'Total HT net' : 'Total HT');
+  document.querySelectorAll('[data-remise-only]').forEach(el => { el.hidden = !remise; });
   set('ht', devisFmtEur(ht));
   set('tva-label', `TVA ${devisFmtNum(devisParseNum(dv.taux_tva))} %`);
   set('tva', devisFmtEur(tva));
@@ -357,8 +415,10 @@ function refreshComputed() {
 
   const paperTotals = document.getElementById('dve-paper-totals');
   if (paperTotals) {
-    paperTotals.innerHTML = `
-      <div class="flex justify-between py-1 text-gray-600"><span>Total HT</span><span class="tabular-nums">${devisFmtEur(ht)}</span></div>
+    paperTotals.innerHTML = (remise ? `
+      <div class="flex justify-between py-1 text-gray-600"><span>Total HT avant remise</span><span class="tabular-nums">${devisFmtEur(htBrut)}</span></div>
+      <div class="flex justify-between py-1 dvd-remise"><span>${remiseLabel}</span><span class="tabular-nums">−${devisFmtEur(remise)}</span></div>` : '') + `
+      <div class="flex justify-between py-1 text-gray-600"><span>Total HT${remise ? ' net' : ''}</span><span class="tabular-nums">${devisFmtEur(ht)}</span></div>
       <div class="flex justify-between py-1 text-gray-600"><span>TVA ${devisFmtNum(devisParseNum(dv.taux_tva))} %</span><span class="tabular-nums">${devisFmtEur(tva)}</span></div>
       <div class="flex justify-between py-2 mt-1 font-bold text-base" style="border-top:2px solid var(--dv-c1);color:var(--dv-c1)"><span>Total TTC</span><span class="tabular-nums">${devisFmtEur(ttc)}</span></div>`;
   }
@@ -381,6 +441,7 @@ function refreshComputed() {
       ['Articles désignés et chiffrés', articles.length > 0 && articles.every(l =>
         l.designation.trim() && devisParseNum(l.quantite) !== null && devisParseNum(l.prix_unitaire) !== null)],
       ['Sections titrées', dv.lignes.every(l => l.type !== 'section' || l.designation.trim())],
+      ['Remises inférieures aux montants', rows.every(r => r.montant === null || r.montant >= 0) && ht >= 0],
       ['Échéancier à 100 %', !dv.echeancier.length || Math.abs(pctSum - 100) < 0.001],
     ];
     checklist.innerHTML = checks.map(([label, ok]) =>
@@ -453,6 +514,26 @@ function moveLine(from, to /* index d'insertion dans le tableau d'origine */) {
   renderLines();
   refreshComputed();
   markDirty();
+}
+
+// Boutons monter / descendre (écrans tactiles, où le glisser-déposer HTML5 ne fonctionne pas).
+// Une section saute par-dessus le bloc voisin entier.
+function moveLineStep(idx, dir) {
+  const isSection = dv.lignes[idx].type === 'section';
+  let to;
+  if (dir < 0) {
+    if (idx === 0) return;
+    if (!isSection) to = idx - 1;
+    else {
+      to = idx - 1;
+      while (to > 0 && dv.lignes[to].type !== 'section') to--;
+    }
+  } else {
+    const [, end] = blockRange(idx);
+    if (end + 1 >= dv.lignes.length) return;
+    to = isSection ? blockRange(end + 1)[1] + 1 : idx + 2;
+  }
+  moveLine(idx, to);
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
@@ -569,6 +650,24 @@ function bindEvents() {
         renderLines(); refreshComputed(); markDirty();
       } else if (lineAct.dataset.lineAct === 'dup') {
         insertLine(idx + 1, { ...dv.lignes[idx] });
+      } else if (lineAct.dataset.lineAct === 'up' || lineAct.dataset.lineAct === 'down') {
+        moveLineStep(idx, lineAct.dataset.lineAct === 'up' ? -1 : 1);
+      } else if (lineAct.dataset.lineAct === 'remise') {
+        if (!dv.lignes[idx].remise_type) {
+          dv.lignes[idx].remise_type = 'pct';
+          dv.lignes[idx].remise_valeur = '';
+          renderLines(); refreshComputed(); refreshInvalid();
+        }
+        document.querySelector(`#dve-lines .dve-line[data-idx="${idx}"] [data-lf="remise_valeur"]`)?.focus();
+      } else if (lineAct.dataset.lineAct === 'remise-type') {
+        dv.lignes[idx].remise_type = lineAct.dataset.value;
+        lineAct.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === lineAct));
+        refreshComputed(); markDirty();
+      } else if (lineAct.dataset.lineAct === 'remise-del') {
+        dv.lignes[idx].remise_type = null;
+        dv.lignes[idx].remise_valeur = '';
+        delete dvErrors[`lignes.${idx}.remise_valeur`];
+        renderLines(); refreshComputed(); refreshInvalid(); markDirty();
       }
       return;
     }
@@ -590,6 +689,10 @@ function bindEvents() {
       case 'tva':
         dv.taux_tva = Number(act.dataset.value);
         document.querySelectorAll('[data-act="tva"]').forEach(b => b.classList.toggle('active', b === act));
+        refreshComputed(); markDirty(); break;
+      case 'remise-type':
+        dv.remise_type = act.dataset.value;
+        document.querySelectorAll('[data-act="remise-type"]').forEach(b => b.classList.toggle('active', b === act));
         refreshComputed(); markDirty(); break;
       case 'ech-add':
         dv.echeancier.push({ libelle: '', pourcentage: '' });

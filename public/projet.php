@@ -1,12 +1,10 @@
 <?php
 $current_page = '/projets.php';
 require 'includes/auth_check.php';
-$_can_previsionnel = in_array($current_user['role'] ?? '', ['admin', 'direction'], true);
 $page_title    = 'Détail du projet';
 $extra_scripts = ['/assets/js/projet.js'];
 require 'includes/header.php';
 ?>
-<script>const CAN_EDIT_PREVISIONNEL = <?= $_can_previsionnel ? 'true' : 'false' ?>;</script>
 <div class="flex h-screen overflow-hidden">
   <?php require 'includes/sidebar.php'; ?>
   <main class="flex-1 overflow-y-auto page-bg" id="main-content">
@@ -28,11 +26,8 @@ require 'includes/header.php';
         <section class="card">
           <div class="px-5 py-4 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--c-card-border)">
             <h2 class="font-semibold text-gray-900">Prévisionnel</h2>
-            <?php if ($_can_previsionnel): ?>
             <div id="prev-summary" class="text-right text-xs text-gray-400"></div>
-            <?php endif; ?>
           </div>
-          <?php if ($_can_previsionnel): ?>
           <div id="projet-previsionnel" class="px-5 py-4">
             <div class="flex justify-center py-8">
               <div class="w-6 h-6 border-4 rounded-full animate-spin spinner"></div>
@@ -41,21 +36,13 @@ require 'includes/header.php';
           <div id="projet-achats" class="px-5 py-4" style="border-top:1px solid var(--c-card-border)"></div>
           <div id="projet-locations" class="px-5 py-4" style="border-top:1px solid var(--c-card-border)"></div>
           <div id="projet-sous-traitants" class="px-5 py-4" style="border-top:1px solid var(--c-card-border)"></div>
-          <?php else: ?>
-          <div class="px-5 py-8 text-sm text-gray-400 text-center">
-            Section réservée à l'administration et la direction.
-          </div>
-          <?php endif; ?>
         </section>
 
         <section class="card">
           <div class="px-5 py-4 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--c-card-border)">
             <h2 class="font-semibold text-gray-900">Réel</h2>
-            <?php if ($_can_previsionnel): ?>
             <div id="reel-summary" class="text-right text-xs text-gray-400"></div>
-            <?php endif; ?>
           </div>
-          <?php if ($_can_previsionnel): ?>
           <div id="projet-reel">
             <div id="reel-mainoeuvre" class="px-5 py-4">
               <div class="flex justify-center py-8">
@@ -66,11 +53,6 @@ require 'includes/header.php';
             <div id="<?= $key ?>" class="px-5 py-4" style="border-top:1px solid var(--c-card-border)"></div>
             <?php endforeach; ?>
           </div>
-          <?php else: ?>
-          <div class="px-5 py-8 text-sm text-gray-400 text-center">
-            Section réservée à l'administration et la direction.
-          </div>
-          <?php endif; ?>
         </section>
       </div>
     </div>

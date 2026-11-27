@@ -1,7 +1,6 @@
 <?php
 $_role          = $current_user['role'] ?? 'user';
 $_is_admin      = $_role === 'admin';
-$_is_direction  = in_array($_role, ['admin', 'direction'], true);
 
 // Sections de navigation repliables. Chaque future application vient s'ajouter
 // ici comme un item dans "subs" (ou comme une nouvelle section).
@@ -9,26 +8,21 @@ $_nav_sections = [
   'gestion' => [
     'label' => 'Gestion',
     'icon'  => 'M9 3v2m6-2v2M4 8h16M5 6h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1z',
-    'subs'  => array_merge(
-      $_is_direction ? [['path' => '/devis.php', 'label' => 'Devis', 'also' => ['/devis_edit.php']]] : [],
-      [
-        ['path' => '/planning.php', 'label' => 'Planning'],
-        ['path' => '/projets.php',  'label' => 'Projets'],
-      ],
-      $_is_direction ? [['path' => '/salaries.php', 'label' => 'Salariés']] : []
-    ),
+    'subs'  => [
+      ['path' => '/devis.php',    'label' => 'Devis', 'also' => ['/devis_edit.php'], 'desc' => 'Créer, finaliser et télécharger les devis Moncomble et RVM'],
+      ['path' => '/planning.php', 'label' => 'Planning', 'desc' => 'Calendrier des chantiers et de leurs créneaux'],
+      ['path' => '/projets.php',  'label' => 'Projets', 'also' => ['/projet.php'], 'desc' => 'Suivi des chantiers : prévisionnel et réel'],
+      ['path' => '/salaries.php', 'label' => 'Salariés', 'desc' => 'Équipe et coûts horaires'],
+    ],
   ],
-];
-
-if ($_is_direction) {
-  $_nav_sections['compta'] = [
+  'compta' => [
     'label' => 'Compta',
     'icon'  => 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z',
     'subs'  => [
-      ['path' => '/achats.php', 'label' => 'Achats'],
+      ['path' => '/achats.php', 'label' => 'Achats', 'desc' => 'Factures fournisseurs Pennylane et rattachement aux chantiers'],
     ],
-  ];
-}
+  ],
+];
 
 foreach ($_nav_sections as $_key => &$_section) {
     $_section['active'] = false;
@@ -45,6 +39,7 @@ if ($_is_admin) {
     $_nav_admin[] = [
         'path'  => '/parametres.php',
         'label' => 'Paramètres',
+        'desc'  => 'Utilisateurs et synchronisation Pennylane',
         'icon'  => 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z',
     ];
 }

@@ -89,7 +89,7 @@ textarea.dve-field { field-sizing: content; min-height: 34px; overflow: hidden; 
 /* ── Éditeur : lignes ─────────────────────────────────────────────────── */
 .dve-lines-head, .dve-line {
   display: grid;
-  grid-template-columns: 22px 44px minmax(0,1fr) 84px 76px 96px 108px 64px;
+  grid-template-columns: 22px 44px minmax(0,1fr) 84px 76px 96px 108px 92px;
   gap: 6px; align-items: start;
 }
 .dve-lines-head {
@@ -124,7 +124,20 @@ textarea.dve-field { field-sizing: content; min-height: 34px; overflow: hidden; 
 .dve-line-actions { display: flex; gap: 2px; justify-content: flex-end; opacity: 0; transition: opacity .15s; padding-top: 2px; }
 .dve-line:hover .dve-line-actions, .dve-line:focus-within .dve-line-actions { opacity: 1; }
 .dve-line-actions .dv-icon-btn { width: 28px; height: 28px; }
+.dve-line-actions .dv-icon-btn.active { color: #B42318; }
 .dve-line.dragging { opacity: .4; }
+
+/* Remise de ligne (sous-ligne de l'article) + sélecteur % / € partagé avec la remise globale */
+.dve-remise-row {
+  grid-column: 3 / 8; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 12.5px; color: #B42318; padding-bottom: 2px;
+}
+.dve-remise-row .dve-field { width: 84px; flex: none; }
+.dve-remise-row .dv-icon-btn { width: 24px; height: 24px; }
+.dve-remise-amount { font-variant-numeric: tabular-nums; color: #6B7280; }
+.dve-seg { display: inline-flex; flex: none; background: #EFEEEA; border-radius: 8px; padding: 2px; }
+.dve-seg button { font-size: 12.5px; font-weight: 600; color: #4B5563; min-width: 28px; padding: 3px 6px; border-radius: 6px; }
+.dve-seg button.active { background: #fff; color: #111827; box-shadow: 0 1px 2px rgba(16,24,40,.08); }
 .dve-line.drop-before::before, .dve-line.drop-after::after {
   content: ''; position: absolute; left: 10px; right: 10px; height: 2px; background: var(--c-accent); border-radius: 2px;
 }
@@ -148,6 +161,7 @@ textarea.dve-field { field-sizing: content; min-height: 34px; overflow: hidden; 
 .dve-side { position: sticky; top: 76px; }
 .dve-total-card { background: var(--dv-c1, #53727F); color: #fff; border-radius: 14px; padding: 18px 20px; }
 .dve-total-card .row { display: flex; justify-content: space-between; font-size: 13px; opacity: .85; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.dve-total-card .row[hidden] { display: none; }
 .dve-total-card .ttc { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.25); }
 .dve-total-card .ttc strong { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
@@ -234,6 +248,7 @@ textarea.dve-field { field-sizing: content; min-height: 34px; overflow: hidden; 
 .dvd-row-section + tr td { border-top: none; }
 tbody .dvd-row-section:not(:first-child) td { border-top: 3mm solid #fff; }
 .dvd-row-texte td { font-style: italic; color: #4B5563; }
+.dvd-remise { color: #B42318; }
 
 .dvd-bottom { display: grid; grid-template-columns: 1fr 70mm; gap: 8mm; margin-top: 7mm; break-inside: avoid; }
 .dvd-totaux { align-self: start; }
@@ -282,4 +297,85 @@ tbody .dvd-row-section:not(:first-child) td { border-top: 3mm solid #fff; }
     padding-top: 2mm; border-top: .2mm solid #E5E7EB; font-size: 7pt; line-height: 1.35; color: #8A8F98;
   }
   .dvd-pf-fixed span:last-child { white-space: nowrap; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Responsive
+   ══════════════════════════════════════════════════════════════════════ */
+.dve-layout { display: grid; gap: 24px; align-items: start; grid-template-columns: minmax(0, 1fr) 320px; }
+.dve-layout.is-preview { grid-template-columns: minmax(0, 1fr) 300px; }
+.dve-touch-only { display: none; }
+
+/* Panneau latéral sous la feuille dès que la place manque */
+@media (max-width: 1279px) {
+  .dve-layout, .dve-layout.is-preview { grid-template-columns: minmax(0, 1fr); }
+  #dve-side { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+}
+@media (max-width: 1023px) {
+  .dve-topbar { position: static; }
+}
+@media (max-width: 639px) {
+  .dve-field, .dve-input { font-size: 16px; } /* évite le zoom automatique iOS */
+  .dve-topbar .dve-btn { padding: 7px 10px; }
+  .dv-preview-wrap { overflow-x: hidden; }
+}
+/* Écrans tactiles : pas de survol → actions visibles, glisser-déposer remplacé par ↑ / ↓ */
+@media (hover: none) {
+  .dve-handle { visibility: hidden; pointer-events: none; } /* garde sa colonne de grille */
+  .dve-line-actions, .dv-row-actions { opacity: 1; }
+  .dve-touch-only { display: inline-flex; }
+}
+
+/* Lignes du devis en « cartes » quand la feuille est étroite */
+.dve-lines-wrap { container: dvlines / inline-size; }
+@container dvlines (max-width: 860px) {
+  .dve-lines-head, .dve-line { grid-template-columns: 18px 36px minmax(0,1fr) 78px 52px 82px 94px 60px; gap: 5px; }
+  .dve-remise-row { grid-column: 3 / -1; }
+  .dve-line-actions { flex-wrap: wrap; gap: 2px; }
+  .dve-line { padding: 4px 6px; }
+  .dve-lines-head { padding: 8px 6px; }
+}
+@container dvlines (max-width: 600px) {
+  .dve-lines-head { display: none; }
+  .dve-line {
+    grid-template-columns: 30px repeat(3, minmax(0, 1fr)); row-gap: 6px;
+    padding: 10px 8px; margin-bottom: 8px; border: 1px solid #EFEDE7; border-radius: 12px; background: #fff;
+  }
+  .dve-line > .dve-handle { display: none; }
+  .dve-line > .dve-ref { grid-column: 1; grid-row: 1 / span 2; }
+  .dve-line > [data-lf="designation"],
+  .dve-line > .dve-section-span { grid-column: 2 / -1; grid-row: 1; }
+  .dve-line > [data-lf="unite"],
+  .dve-line > [data-lf="quantite"],
+  .dve-line > [data-lf="prix_unitaire"] { grid-row: 2; }
+  .dve-line > .dve-amount { grid-column: 2; grid-row: 3; text-align: left; padding-left: 7px; }
+  .dve-line > .dve-line-actions { grid-column: 3 / -1; grid-row: 3; opacity: 1; }
+  .dve-line > .dve-remise-row { grid-column: 2 / -1; grid-row: 4; }
+  .dve-line-section > .dve-amount { grid-row: 2; }
+  .dve-line-section > .dve-line-actions { grid-row: 2; }
+  .dve-line-texte > div:nth-child(2) { display: none; }
+  .dve-line-texte > .dve-texte-span { grid-column: 1 / -1; }
+  .dve-line-texte > .dve-line-actions { grid-row: 2; grid-column: 1 / -1; }
+  .dve-touch-only { display: inline-flex; }
+  .dve-add-in-section { margin: 0 0 8px 4px; }
+}
+
+/* Liste des devis en cartes sur mobile */
+@media (max-width: 719px) {
+  .dv-table thead { display: none; }
+  .dv-table tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px;
+    grid-template-areas: "num statut" "client client" "date ttc" "actions actions";
+  }
+  .dv-table tbody td { padding: 0; }
+  .dv-table .dv-c-num     { grid-area: num; }
+  .dv-table .dv-c-statut  { grid-area: statut; justify-self: end; }
+  .dv-table .dv-c-client  { grid-area: client; max-width: none !important; }
+  .dv-table .dv-c-date    { grid-area: date; font-size: 12px; }
+  .dv-table .dv-c-ht      { display: none; }
+  .dv-table .dv-c-ttc     { grid-area: ttc; }
+  .dv-table .dv-c-actions { grid-area: actions; text-align: right; }
+  .dv-table .dv-row-actions { opacity: 1; }
+  .dv-table tbody td[colspan] { grid-column: 1 / -1; }
+  #devis-search { min-width: 0 !important; flex: 1 1 100%; }
 }

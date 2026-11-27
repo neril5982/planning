@@ -1,10 +1,6 @@
 <?php
 $current_page = '/salaries.php';
 require 'includes/auth_check.php';
-if (!in_array($current_user['role'] ?? '', ['admin', 'direction'], true)) {
-    header('Location: /index.php');
-    exit;
-}
 $page_title    = 'Salariés';
 $extra_scripts = ['/assets/js/salaries.js'];
 require 'includes/header.php';

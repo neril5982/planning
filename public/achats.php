@@ -1,10 +1,6 @@
 <?php
 $current_page = '/achats.php';
 require 'includes/auth_check.php';
-if (!in_array($current_user['role'] ?? '', ['admin', 'direction'], true)) {
-    header('Location: /index.php');
-    exit;
-}
 $page_title    = 'Achats';
 $extra_scripts = ['/assets/js/achats.js'];
 require 'includes/header.php';

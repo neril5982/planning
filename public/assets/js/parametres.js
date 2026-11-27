@@ -206,7 +206,7 @@ function openPennylaneSyncTerminal() {
 
   async function poll() {
     try {
-      const { running, lines } = await API.get('/admin/pennylane-sync-status');
+      const { running, failed, lines } = await API.get('/admin/pennylane-sync-status');
       if (lines.length !== knownLines) {
         knownLines = lines.length;
         terminal.innerHTML = lines.length
@@ -215,7 +215,7 @@ function openPennylaneSyncTerminal() {
         terminal.scrollTop = terminal.scrollHeight;
       }
       if (!running && lines.length > 0) {
-        stopPolling(!lines.slice(-3).join(' ').includes('[ERROR]'));
+        stopPolling(!failed && !lines.slice(-3).join(' ').includes('[ERROR]'));
         return;
       }
     } catch {}
@@ -246,6 +246,8 @@ document.getElementById('btn-pennylane-sync').addEventListener('click', () => {
       await API.post('/admin/pennylane-sync', {});
     } catch (err) {
       UI.toast(err.message || 'Erreur lors du lancement', 'error');
+      // Sync déjà en cours : on affiche sa progression plutôt qu'un simple refus
+      if (err.status === 409) openPennylaneSyncTerminal();
       return;
     }
     openPennylaneSyncTerminal();
